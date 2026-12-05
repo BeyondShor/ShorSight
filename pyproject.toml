@@ -1,0 +1,90 @@
+[project]
+name = "shorsight"
+version = "0.3.0"
+description = "Cryptography inventory & post-quantum readiness: scan code, certs, configs, keystores, container images and network captures into a CycloneDX CBOM, with compliance, risk and maturity governance."
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Beyond Shor", email = "beyond-shor@pm.me" }]
+readme = "README.md"
+keywords = ["cryptography", "cbom", "sbom", "cyclonedx", "post-quantum", "pqc", "inventory",
+            "security", "container", "docker", "oci"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Topic :: Security :: Cryptography",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+]
+# stdlib only, except the TOML reader that Python 3.10 lacks (tomllib arrived in 3.11)
+dependencies = ['tomli>=1.1; python_version < "3.11"']
+
+[project.urls]
+Homepage = "https://beyond-shor.eu"
+Repository = "https://github.com/BeyondShor/ShorSight"
+Changelog = "https://github.com/BeyondShor/ShorSight/blob/main/CHANGELOG.md"
+Issues = "https://github.com/BeyondShor/ShorSight/issues"
+
+[project.optional-dependencies]
+git = []                      # uses system `git` via subprocess; no extra dep needed
+pcap = ["dpkt>=1.9"]          # network-capture parsing (TLS/SSH/QUIC/IKE)
+certs = ["cryptography>=42"]  # X.509 certificate + keystore parsing
+js = ["tree-sitter>=0.21", "tree-sitter-javascript>=0.21",   # JavaScript/JSX
+      "tree-sitter-typescript>=0.21"]                        # TypeScript / TSX
+langs = ["tree-sitter>=0.21", "tree-sitter-java>=0.21", "tree-sitter-go>=0.21",
+         "tree-sitter-c>=0.21", "tree-sitter-cpp>=0.21",
+         "tree-sitter-c-sharp>=0.21", "tree-sitter-rust>=0.21",
+         "tree-sitter-php>=0.22"]   # Java/Go/C/C++/C#/Rust/PHP
+validate = ["jsonschema>=4.18", "referencing>=0.30"]
+# active endpoint scan (netscan). The built-in ssl/ssh probe is dependency-free; this
+# extra just adds ssh-audit as the authoritative SSH oracle. nmap (discovery/fan-out)
+# and testssl.sh (authoritative TLS oracle) are external binaries — install them via
+# your OS package manager; ShorSight uses them automatically when present.
+endpoint = ["ssh-audit>=3.0"]
+# container-image scanning. Export needs `docker`, `podman` or `skopeo` (external binaries; a
+# local `oci-archive:` needs nothing), and the package-database readers are pure stdlib — this
+# extra only adds zstd support for layers compressed that way.
+image = ["zstandard>=0.22"]
+# everything an end user needs (all languages + certs/keystores + pcap + schema validation)
+all = ["tree-sitter>=0.21", "tree-sitter-javascript>=0.21", "tree-sitter-typescript>=0.21",
+       "tree-sitter-java>=0.21", "tree-sitter-go>=0.21", "tree-sitter-c>=0.21",
+       "tree-sitter-cpp>=0.21", "tree-sitter-c-sharp>=0.21", "tree-sitter-rust>=0.21",
+       "tree-sitter-php>=0.22", "cryptography>=42", "dpkt>=1.9",
+       "jsonschema>=4.18", "referencing>=0.30", "ssh-audit>=3.0", "zstandard>=0.22"]
+dev = ["pytest>=8", "jsonschema>=4.18", "referencing>=0.30",
+       "tree-sitter>=0.21", "tree-sitter-javascript>=0.21",
+       "tree-sitter-typescript>=0.21", "dpkt>=1.9",
+       "tree-sitter-java>=0.21", "tree-sitter-go>=0.21", "tree-sitter-c>=0.21",
+       "tree-sitter-cpp>=0.21", "tree-sitter-c-sharp>=0.21", "tree-sitter-rust>=0.21",
+       "tree-sitter-php>=0.22", "cryptography>=42", "ruff==0.17.6", "build>=1.2", "twine>=5.0"]
+
+[project.scripts]
+shorsight = "shorsight.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["scanner"]
+include = ["shorsight*"]
+
+[tool.setuptools.package-data]
+shorsight = ["knowledge/data/*.json", "cbom/schema/*.json", "inventory/static/*"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+extend-exclude = [".venv"]
+
+[tool.pytest.ini_options]
+testpaths = ["scanner/tests"]

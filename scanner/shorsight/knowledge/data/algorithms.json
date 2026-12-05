@@ -1,0 +1,1638 @@
+{
+  "_revision": "2026-12-05",
+  "_comment": "Algorithm normalization + assessment DB. 'aliases' are matched after stripping separators and lowercasing (see normalization.py). 'quantum'/'classical' drive the inventory visualization. Extend freely.",
+  "_oid_provenance": "OIDs verified 2026-07-05 against authoritative registries: NIST CSOR (2.16.840.1.101.3.4.* — AES modes, SHA-2/3, ML-KEM, ML-DSA; https://csrc.nist.gov/projects/computer-security-objects-register); RFC 8410 (Ed25519/Ed448/X25519/X448); RFC 3279 (DSA, MD2, MD5, SHA-1); RFC 8018/PKCS#5 (PBKDF2, des-ede3-cbc, rc2CBC, desCBC); RFC 8103 (ChaCha20-Poly1305); RFC 8708 (HSS/LMS); RFC 7914 (scrypt); PKCS#3 (dhKeyAgreement); RSADSI arc (RC4); TeleTrust (RIPEMD-160). No single canonical OID exists for AES-CTR, generic HMAC/HKDF, generic SLH-DSA (12 parameterised variants .20-.31), GOST/Streebog, or bare protocols — left blank by design.",
+  "algorithms": [
+    {
+      "canonical": "SSL2.0", "aliases": ["sslv2", "ssl2", "sslv2.0"],
+      "name": "SSL 2.0", "primitive": "protocol", "family": "protocol",
+      "classical": "broken", "quantum": "unknown", "cwe": ["CWE-327"],
+      "rationale": "SSL 2.0 is broken and prohibited (RFC 6176); must be disabled."
+    },
+    {
+      "canonical": "SSL3.0", "aliases": ["sslv3", "ssl3", "sslv3.0"],
+      "name": "SSL 3.0", "primitive": "protocol", "family": "protocol",
+      "classical": "broken", "quantum": "unknown", "cwe": ["CWE-327"],
+      "rationale": "SSL 3.0 is broken (POODLE, RFC 7568); must be disabled."
+    },
+    {
+      "canonical": "TLS1.0", "aliases": ["tls1.0", "tls10", "tlsv1", "tlsv1.0", "tls1"],
+      "name": "TLS 1.0", "primitive": "protocol", "family": "protocol",
+      "classical": "weak", "quantum": "unknown", "cwe": ["CWE-327"],
+      "rationale": "TLS 1.0 is deprecated (RFC 8996)."
+    },
+    {
+      "canonical": "TLS1.1", "aliases": ["tls1.1", "tls11", "tlsv1.1", "tlsv1_1"],
+      "name": "TLS 1.1", "primitive": "protocol", "family": "protocol",
+      "classical": "weak", "quantum": "unknown", "cwe": ["CWE-327"],
+      "rationale": "TLS 1.1 is deprecated (RFC 8996)."
+    },
+    {
+      "canonical": "TLS1.2", "aliases": ["tls1.2", "tls12", "tlsv1.2"],
+      "name": "TLS 1.2", "primitive": "protocol", "family": "protocol",
+      "classical": "secure", "quantum": "unknown",
+      "rationale": "TLS 1.2; security depends on the negotiated cipher suite."
+    },
+    {
+      "canonical": "TLS1.3", "aliases": ["tls1.3", "tls13", "tlsv1.3"],
+      "name": "TLS 1.3", "primitive": "protocol", "family": "protocol",
+      "classical": "secure", "quantum": "unknown",
+      "rationale": "TLS 1.3; modern, forward-secret suites only."
+    },
+    {
+      "canonical": "AES-256-GCM",
+      "aliases": [
+        "aes-256-gcm",
+        "aes256gcm",
+        "aes_256_gcm",
+        "aesgcm256"
+      ],
+      "name": "AES",
+      "primitive": "ae",
+      "parameter_set": "256",
+      "mode": "gcm",
+      "family": "symmetric-block",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 5,
+      "oid": "2.16.840.1.101.3.4.1.46",
+      "rationale": "Authenticated encryption; 256-bit key keeps >=128-bit security under Grover."
+    },
+    {
+      "canonical": "AES-256-CCM", "oid": "2.16.840.1.101.3.4.1.47",
+      "aliases": ["aes-256-ccm", "aes256ccm", "aes_256_ccm", "aesccm256"],
+      "name": "AES",
+      "primitive": "ae",
+      "parameter_set": "256",
+      "mode": "ccm",
+      "family": "symmetric-block",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 5,
+      "rationale": "Authenticated encryption (CCM); 256-bit key keeps >=128-bit security under Grover."
+    },
+    {
+      "canonical": "AES-192-CCM", "oid": "2.16.840.1.101.3.4.1.27",
+      "aliases": ["aes-192-ccm", "aes192ccm", "aes_192_ccm", "aesccm192"],
+      "name": "AES",
+      "primitive": "ae",
+      "parameter_set": "192",
+      "mode": "ccm",
+      "family": "symmetric-block",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 3,
+      "rationale": "Authenticated encryption (CCM); 192-bit key."
+    },
+    {
+      "canonical": "AES-128-CCM", "oid": "2.16.840.1.101.3.4.1.7",
+      "aliases": ["aes-128-ccm", "aes128ccm", "aes_128_ccm", "aesccm128"],
+      "name": "AES",
+      "primitive": "ae",
+      "parameter_set": "128",
+      "mode": "ccm",
+      "family": "symmetric-block",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 1,
+      "rationale": "Authenticated encryption (CCM); 128-bit key."
+    },
+    {
+      "canonical": "AES-128-GCM",
+      "aliases": [
+        "aes-128-gcm",
+        "aes128gcm",
+        "aes_128_gcm"
+      ],
+      "name": "AES",
+      "primitive": "ae",
+      "parameter_set": "128",
+      "mode": "gcm",
+      "family": "symmetric-block",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 1,
+      "oid": "2.16.840.1.101.3.4.1.6",
+      "rationale": "128-bit key. Grover's algorithm gives only a quadratic speed-up and parallelises very poorly, so the theoretical key-strength 'halving' is not a practical break: NIST uses the cost of a Grover attack on AES-128 as the baseline for its lowest PQC security level (Category 1). AES-128 is considered quantum-secure; 256-bit is still preferred for very long-lived, high-assurance data."
+    },
+    {
+      "canonical": "AES-256-CBC", "oid": "2.16.840.1.101.3.4.1.42",
+      "aliases": [
+        "aes-256-cbc",
+        "aes256cbc",
+        "aes_256_cbc"
+      ],
+      "name": "AES",
+      "primitive": "block-cipher",
+      "parameter_set": "256",
+      "mode": "cbc",
+      "family": "symmetric-block",
+      "classical": "weak",
+      "quantum": "safe",
+      "cwe": [
+        "CWE-329",
+        "CWE-323"
+      ],
+      "rationale": "Cipher itself is strong, but CBC without authentication is prone to padding-oracle and IV-misuse issues."
+    },
+    {
+      "canonical": "AES-128-CBC", "oid": "2.16.840.1.101.3.4.1.2",
+      "aliases": [
+        "aes-128-cbc",
+        "aes128cbc",
+        "aes_128_cbc"
+      ],
+      "name": "AES",
+      "primitive": "block-cipher",
+      "parameter_set": "128",
+      "mode": "cbc",
+      "family": "symmetric-block",
+      "classical": "weak",
+      "quantum": "safe",
+      "cwe": [
+        "CWE-329"
+      ],
+      "rationale": "Cipher is strong, but unauthenticated CBC is prone to padding-oracle/IV issues (e.g. used internally by Fernet, paired with HMAC)."
+    },
+    {
+      "canonical": "AES-128-ECB", "oid": "2.16.840.1.101.3.4.1.1",
+      "aliases": [
+        "aes-128-ecb",
+        "aes128ecb",
+        "aes_ecb",
+        "aesecb"
+      ],
+      "name": "AES",
+      "primitive": "block-cipher",
+      "parameter_set": "128",
+      "mode": "ecb",
+      "family": "symmetric-block",
+      "classical": "broken",
+      "quantum": "safe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "ECB leaks plaintext structure (identical blocks -> identical ciphertext); must not be used."
+    },
+    {
+      "canonical": "AES-256-CTR",
+      "aliases": [
+        "aes-256-ctr",
+        "aes256ctr",
+        "aes_256_ctr"
+      ],
+      "name": "AES",
+      "primitive": "block-cipher",
+      "parameter_set": "256",
+      "mode": "ctr",
+      "family": "symmetric-block",
+      "classical": "secure",
+      "quantum": "safe",
+      "cwe": [],
+      "rationale": "AES-256 in CTR mode provides confidentiality only; a separate MAC is required for integrity, and the counter/nonce must never repeat under one key."
+    },
+    {
+      "canonical": "AES-128-CTR",
+      "aliases": [
+        "aes-128-ctr",
+        "aes128ctr",
+        "aes_128_ctr"
+      ],
+      "name": "AES",
+      "primitive": "block-cipher",
+      "parameter_set": "128",
+      "mode": "ctr",
+      "family": "symmetric-block",
+      "classical": "secure",
+      "quantum": "safe",
+      "cwe": [],
+      "rationale": "AES-128 in CTR mode provides confidentiality only; a separate MAC is required for integrity, and the counter/nonce must never repeat under one key."
+    },
+    {
+      "canonical": "AES",
+      "aliases": [
+        "aes",
+        "rijndael",
+        "aes-cbc",
+        "aes-ctr"
+      ],
+      "name": "AES",
+      "primitive": "block-cipher",
+      "family": "symmetric-block",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "AES family detected without an explicit mode/key size; mode determines real-world safety."
+    },
+    {
+      "canonical": "AES-GCM",
+      "aliases": [
+        "aes-gcm",
+        "aesgcm"
+      ],
+      "name": "AES",
+      "primitive": "ae",
+      "mode": "gcm",
+      "family": "symmetric-block",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "AES-GCM authenticated encryption; key size not statically determinable (128/192/256)."
+    },
+    {
+      "canonical": "ChaCha20-Poly1305", "oid": "1.2.840.113549.1.9.16.3.18",
+      "aliases": [
+        "chacha20-poly1305",
+        "chacha20poly1305",
+        "chacha20_poly1305",
+        "xchacha20poly1305",
+        "xchacha20-poly1305"
+      ],
+      "name": "ChaCha20-Poly1305",
+      "primitive": "ae",
+      "parameter_set": "256",
+      "family": "symmetric-stream",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 5,
+      "rationale": "Modern AEAD stream cipher; 256-bit key, quantum-resistant at the symmetric level."
+    },
+    {
+      "canonical": "AEGIS-128L",
+      "aliases": [
+        "aegis128l",
+        "aegis-128l"
+      ],
+      "name": "AEGIS-128L",
+      "primitive": "ae",
+      "parameter_set": "128",
+      "family": "symmetric-stream",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 1,
+      "rationale": "Fast AES-round-based AEAD (CAESAR finalist / CFRG draft); 128-bit key, quantum-resistant at the symmetric level."
+    },
+    {
+      "canonical": "AEGIS-256",
+      "aliases": [
+        "aegis256",
+        "aegis-256"
+      ],
+      "name": "AEGIS-256",
+      "primitive": "ae",
+      "parameter_set": "256",
+      "family": "symmetric-stream",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 5,
+      "rationale": "Fast AES-round-based AEAD (CAESAR finalist / CFRG draft); 256-bit key, quantum-resistant at the symmetric level."
+    },
+    {
+      "canonical": "AES-192-CBC", "oid": "2.16.840.1.101.3.4.1.22",
+      "aliases": ["aes-192-cbc", "aes192cbc", "aes192-cbc", "aes_192_cbc"],
+      "name": "AES", "primitive": "block-cipher", "parameter_set": "192", "mode": "cbc",
+      "family": "symmetric-block", "classical": "secure", "quantum": "safe",
+      "rationale": "AES-192 in CBC mode; confidentiality only, needs a separate MAC and unpredictable IV."
+    },
+    {
+      "canonical": "AES-192-CTR",
+      "aliases": ["aes-192-ctr", "aes192ctr", "aes192-ctr", "aes_192_ctr"],
+      "name": "AES", "primitive": "block-cipher", "parameter_set": "192", "mode": "ctr",
+      "family": "symmetric-block", "classical": "secure", "quantum": "safe",
+      "rationale": "AES-192 in CTR mode; confidentiality only, needs a separate MAC and a non-repeating counter."
+    },
+    {
+      "canonical": "AES-192-GCM", "oid": "2.16.840.1.101.3.4.1.26",
+      "aliases": ["aes-192-gcm", "aes192gcm", "aes192-gcm", "aes_192_gcm"],
+      "name": "AES", "primitive": "ae", "parameter_set": "192", "mode": "gcm",
+      "family": "symmetric-block", "classical": "secure", "quantum": "safe", "nist_quantum_level": 3,
+      "rationale": "AES-192 in GCM mode (AEAD); 192-bit key, quantum-resistant at the symmetric level."
+    },
+    {
+      "canonical": "UMAC",
+      "aliases": ["umac", "umac-64", "umac-128", "umac64", "umac128"],
+      "name": "UMAC", "primitive": "mac", "family": "mac",
+      "classical": "secure", "quantum": "safe",
+      "rationale": "Universal-hashing MAC (RFC 4418); fast, used by OpenSSH (umac-64/128)."
+    },
+    {
+      "canonical": "ARIA",
+      "aliases": ["aria"],
+      "name": "ARIA", "primitive": "block-cipher", "family": "symmetric-block",
+      "classical": "secure", "quantum": "safe",
+      "rationale": "Korean national block cipher (RFC 5794); 128-bit block, AES-like security."
+    },
+    {
+      "canonical": "Camellia",
+      "aliases": ["camellia"],
+      "name": "Camellia", "primitive": "block-cipher", "family": "symmetric-block",
+      "classical": "secure", "quantum": "safe",
+      "rationale": "NTT/Mitsubishi block cipher (RFC 3713); 128-bit block, comparable to AES."
+    },
+    {
+      "canonical": "NTRU-Prime",
+      "aliases": ["sntrup761", "sntrup", "ntruprime", "ntru-prime", "streamlined-ntru-prime"],
+      "name": "Streamlined NTRU Prime", "primitive": "kem", "family": "post-quantum",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 2,
+      "rationale": "Lattice (NTRU) KEM; OpenSSH default sntrup761x25519 hybrid key exchange."
+    },
+    {
+      "canonical": "CMAC",
+      "aliases": ["cmac", "aes-cmac", "aescmac"],
+      "name": "CMAC", "primitive": "mac", "family": "mac",
+      "classical": "secure", "quantum": "safe",
+      "rationale": "Cipher-based MAC (NIST SP 800-38B), typically AES-CMAC; secure with AES."
+    },
+    {
+      "canonical": "LMS", "oid": "1.2.840.113549.1.9.16.3.17",
+      "aliases": ["lms"],
+      "name": "LMS", "primitive": "signature", "family": "post-quantum",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Stateful hash-based signature (RFC 8554 / NIST SP 800-208); quantum-resistant."
+    },
+    {
+      "canonical": "LM-OTS",
+      "aliases": ["lmots", "lm-ots"],
+      "name": "LM-OTS", "primitive": "signature", "family": "post-quantum",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Leighton-Micali one-time signature (RFC 8554); the OTS building block of LMS."
+    },
+    {
+      "canonical": "ElGamal",
+      "aliases": ["elgamal", "el-gamal"],
+      "name": "ElGamal", "primitive": "pke", "family": "asymmetric",
+      "classical": "secure", "quantum": "unsafe", "cwe": [],
+      "rationale": "Discrete-log public-key encryption; broken by Shor's algorithm on a quantum computer."
+    },
+    {
+      "canonical": "GOST R 34.10",
+      "aliases": ["gostr3410", "gost3410", "gost-r-34.10", "gostr341012", "gost"],
+      "name": "GOST R 34.10", "primitive": "signature", "family": "asymmetric",
+      "classical": "secure", "quantum": "unsafe", "cwe": [],
+      "rationale": "Russian national EC signature standard (GOST R 34.10-2012); discrete-log, quantum-vulnerable."
+    },
+    {
+      "canonical": "Streebog",
+      "aliases": ["streebog", "gostr3411", "gost3411", "gost-r-34.11", "gostr341112"],
+      "name": "Streebog", "primitive": "hash", "family": "hash",
+      "classical": "secure", "quantum": "safe",
+      "rationale": "Russian national hash standard (GOST R 34.11-2012, Streebog); 256/512-bit."
+    },
+    {
+      "canonical": "EC-JPAKE",
+      "aliases": ["ecjpake", "ec-jpake", "jpake"],
+      "name": "EC-JPAKE", "primitive": "key-agree", "family": "key-agreement",
+      "classical": "secure", "quantum": "unsafe",
+      "rationale": "Password-authenticated key exchange over elliptic curves (RFC 8236); used by TLS-PSK / Thread."
+    },
+    {
+      "canonical": "Poly1305",
+      "aliases": [
+        "poly1305"
+      ],
+      "name": "Poly1305",
+      "primitive": "mac",
+      "family": "mac",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "One-time message authenticator (RFC 8439); the MAC of the ChaCha20-Poly1305 AEAD, also exposed standalone."
+    },
+    {
+      "canonical": "XSalsa20-Poly1305",
+      "aliases": [
+        "xsalsa20-poly1305",
+        "xsalsa20poly1305",
+        "xsalsa20"
+      ],
+      "name": "XSalsa20-Poly1305",
+      "primitive": "ae",
+      "parameter_set": "256",
+      "family": "symmetric-stream",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 5,
+      "rationale": "libsodium secretbox/box AEAD (XSalsa20 stream cipher + Poly1305 MAC); 256-bit key, quantum-resistant at the symmetric level."
+    },
+    {
+      "canonical": "Blowfish",
+      "aliases": [
+        "blowfish",
+        "bf-cbc",
+        "bf-ecb"
+      ],
+      "name": "Blowfish",
+      "primitive": "block-cipher",
+      "parameter_set": "128",
+      "family": "symmetric-block",
+      "classical": "weak",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "64-bit block size (Sweet32-vulnerable); legacy, superseded by AES."
+    },
+    {
+      "canonical": "3DES", "oid": "1.2.840.113549.3.7",
+      "aliases": [
+        "3des",
+        "des3",
+        "tripledes",
+        "triple-des",
+        "des-ede3",
+        "desede",
+        "des-ede3-cbc",
+        "des-ede-cbc",
+        "3des-ede-cbc",
+        "3des-ede"
+      ],
+      "name": "Triple DES",
+      "primitive": "block-cipher",
+      "parameter_set": "112",
+      "family": "symmetric-block",
+      "classical": "weak",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "Deprecated by NIST (Sweet32); 64-bit block size; effective security well below modern standards."
+    },
+    {
+      "canonical": "DES", "oid": "1.3.14.3.2.7",
+      "aliases": [
+        "des",
+        "des-cbc",
+        "des40-cbc"
+      ],
+      "name": "DES",
+      "primitive": "block-cipher",
+      "parameter_set": "56",
+      "family": "symmetric-block",
+      "classical": "broken",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "56-bit key brute-forceable in hours; broken."
+    },
+    {
+      "canonical": "RC4", "oid": "1.2.840.113549.3.4",
+      "aliases": [
+        "rc4",
+        "arc4",
+        "arcfour",
+        "rc4-128",
+        "rc4-40"
+      ],
+      "name": "RC4",
+      "primitive": "stream-cipher",
+      "family": "symmetric-stream",
+      "classical": "broken",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "Biased keystream; prohibited in TLS (RFC 7465)."
+    },
+    {
+      "canonical": "RSA",
+      "aliases": [
+        "rsa",
+        "rsa-oaep",
+        "rsa-oaep-256",
+        "rsa-oaep-384",
+        "rsa-oaep-512",
+        "rsassa-pkcs1-v1_5",
+        "rsa-pss",
+        "rsassa-pss",
+        "rs256",
+        "rs384",
+        "rs512",
+        "ps256",
+        "ps384",
+        "ps512"
+      ],
+      "name": "RSA",
+      "primitive": "pke",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "oid": "1.2.840.113549.1.1.1",
+      "rationale": "RSA of unspecified key size; classically secure at >=2048 bits but broken by Shor's algorithm."
+    },
+    {
+      "canonical": "RSA-2048",
+      "aliases": [
+        "rsa-2048",
+        "rsa2048"
+      ],
+      "name": "RSA",
+      "primitive": "pke",
+      "parameter_set": "2048",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "oid": "1.2.840.113549.1.1.1",
+      "rationale": "Classically secure at 2048 bits, but fully broken by Shor's algorithm on a quantum computer."
+    },
+    {
+      "canonical": "RSA-1024",
+      "aliases": [
+        "rsa-1024",
+        "rsa1024"
+      ],
+      "name": "RSA",
+      "primitive": "pke",
+      "parameter_set": "1024",
+      "family": "asymmetric",
+      "classical": "weak",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-326"
+      ],
+      "oid": "1.2.840.113549.1.1.1",
+      "rationale": "1024-bit modulus below NIST minimum (112-bit security); also Shor-vulnerable."
+    },
+    {
+      "canonical": "ECDSA",
+      "aliases": [
+        "ecdsa",
+        "es256",
+        "es384",
+        "es512"
+      ],
+      "name": "ECDSA",
+      "primitive": "signature",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "oid": "1.2.840.10045.4.3.2",
+      "rationale": "Elliptic-curve signatures of unspecified curve; broken by Shor's algorithm."
+    },
+    {
+      "canonical": "ECDSA-P256",
+      "aliases": [
+        "ecdsa-p256",
+        "ecdsap256",
+        "secp256r1",
+        "prime256v1",
+        "ecdsa-secp256r1",
+        "p256",
+        "p-256"
+      ],
+      "name": "ECDSA",
+      "primitive": "signature",
+      "parameter_set": "256",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "oid": "1.2.840.10045.4.3.2",
+      "rationale": "Elliptic-curve signatures; broken by Shor's algorithm."
+    },
+    {
+      "canonical": "ECDH",
+      "aliases": [
+        "ecdh",
+        "ecdhe",
+        "x962-ecdh"
+      ],
+      "name": "ECDH",
+      "primitive": "key-agree",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "Elliptic-curve key agreement of unspecified curve; broken by Shor's algorithm."
+    },
+    {
+      "canonical": "ECDH-P256",
+      "aliases": [
+        "ecdh-p256"
+      ],
+      "name": "ECDH",
+      "primitive": "key-agree",
+      "parameter_set": "256",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "Elliptic-curve key agreement; broken by Shor's algorithm."
+    },
+    {
+      "canonical": "EC-P256",
+      "aliases": [],
+      "name": "EC",
+      "primitive": "key-agree",
+      "parameter_set": "256",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "NIST P-256 elliptic curve (key agreement unless the source shows only signing; the curve alone does not say); broken by Shor's algorithm."
+    },
+    {
+      "canonical": "EC",
+      "aliases": [],
+      "name": "EC",
+      "primitive": "key-agree",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "name_match": false,
+      "rationale": "Elliptic-curve cryptography of unspecified curve (e.g. EC key handling / curve configuration); broken by Shor's algorithm. Resolved only from an explicit EC API symbol, never inferred from a bare 'ec' token."
+    },
+    {
+      "canonical": "EC-secp256k1",
+      "aliases": [],
+      "name": "EC",
+      "primitive": "key-agree",
+      "parameter_set": "256",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "secp256k1 elliptic curve (key agreement unless the source shows only signing; the curve alone does not say); broken by Shor's algorithm."
+    },
+    {
+      "canonical": "EC-P384",
+      "aliases": [],
+      "name": "EC",
+      "primitive": "key-agree",
+      "parameter_set": "384",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "NIST P-384 elliptic curve (key agreement unless the source shows only signing; the curve alone does not say); broken by Shor's algorithm."
+    },
+    {
+      "canonical": "EC-P521",
+      "aliases": [],
+      "name": "EC",
+      "primitive": "key-agree",
+      "parameter_set": "521",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "NIST P-521 elliptic curve (key agreement unless the source shows only signing; the curve alone does not say); broken by Shor's algorithm."
+    },
+    {
+      "canonical": "EC-BP256",
+      "aliases": [
+        "bp-256",
+        "bp256",
+        "brainpoolp256r1", "brainpoolp256r1tls13"
+      ],
+      "name": "EC",
+      "primitive": "key-agree",
+      "parameter_set": "256",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "Brainpool P-256r1 elliptic curve; broken by Shor's algorithm."
+    },
+    {
+      "canonical": "EC-BP384",
+      "aliases": [
+        "bp-384",
+        "bp384",
+        "brainpoolp384r1", "brainpoolp384r1tls13"
+      ],
+      "name": "EC",
+      "primitive": "key-agree",
+      "parameter_set": "384",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "Brainpool P-384r1 elliptic curve; broken by Shor's algorithm."
+    },
+    {
+      "canonical": "EC-BP512",
+      "aliases": [
+        "bp-512",
+        "bp512",
+        "brainpoolp512r1", "brainpoolp512r1tls13"
+      ],
+      "name": "EC",
+      "primitive": "key-agree",
+      "parameter_set": "512",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "Brainpool P-512r1 elliptic curve; broken by Shor's algorithm."
+    },
+    {
+      "canonical": "DH", "oid": "1.2.840.113549.1.3.1",
+      "aliases": [
+        "dh",
+        "diffie-hellman",
+        "diffiehellman",
+        "dhe"
+      ],
+      "name": "Diffie-Hellman",
+      "primitive": "key-agree",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "Finite-field key agreement; broken by Shor's algorithm."
+    },
+    {
+      "canonical": "DSA", "oid": "1.2.840.10040.4.1",
+      "aliases": [
+        "dsa",
+        "dss"
+      ],
+      "name": "DSA",
+      "primitive": "signature",
+      "family": "asymmetric",
+      "classical": "weak",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "Deprecated for signatures (FIPS 186-5); Shor-vulnerable."
+    },
+    {
+      "canonical": "Ed25519", "oid": "1.3.101.112",
+      "aliases": [
+        "ed25519",
+        "edwards25519",
+        "eddsa"
+      ],
+      "name": "Ed25519",
+      "primitive": "signature",
+      "parameter_set": "256",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "EdDSA over Curve25519; strong classically, broken by Shor."
+    },
+    {
+      "canonical": "X25519", "oid": "1.3.101.110",
+      "aliases": [
+        "x25519",
+        "curve25519"
+      ],
+      "name": "X25519",
+      "primitive": "key-agree",
+      "parameter_set": "256",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "Curve25519 key agreement; broken by Shor."
+    },
+    {
+      "canonical": "Ed448", "oid": "1.3.101.113",
+      "aliases": [
+        "ed448",
+        "edwards448"
+      ],
+      "name": "Ed448",
+      "primitive": "signature",
+      "parameter_set": "448",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "EdDSA over Curve448; strong classically, broken by Shor."
+    },
+    {
+      "canonical": "X448", "oid": "1.3.101.111",
+      "aliases": [
+        "x448",
+        "curve448"
+      ],
+      "name": "X448",
+      "primitive": "key-agree",
+      "parameter_set": "448",
+      "family": "asymmetric",
+      "classical": "secure",
+      "quantum": "unsafe",
+      "rationale": "Curve448 key agreement; broken by Shor."
+    },
+    {
+      "canonical": "MD5", "oid": "1.2.840.113549.2.5",
+      "aliases": [
+        "md5"
+      ],
+      "name": "MD5",
+      "primitive": "hash",
+      "family": "hash",
+      "classical": "broken",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-327",
+        "CWE-328"
+      ],
+      "rationale": "Practical collisions; unsuitable for any security purpose."
+    },
+    {
+      "canonical": "SHA-1", "oid": "1.3.14.3.2.26",
+      "aliases": [
+        "sha1",
+        "sha-1"
+      ],
+      "name": "SHA-1",
+      "primitive": "hash",
+      "family": "hash",
+      "classical": "broken",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-327",
+        "CWE-328"
+      ],
+      "rationale": "Chosen-prefix collisions (SHAttered/Shambles); deprecated."
+    },
+    {
+      "canonical": "RIPEMD-160", "oid": "1.3.36.3.2.1",
+      "aliases": [
+        "ripemd160",
+        "ripemd-160",
+        "rmd160"
+      ],
+      "name": "RIPEMD-160",
+      "primitive": "hash",
+      "family": "hash",
+      "classical": "weak",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "160-bit legacy hash (e.g. Bitcoin addresses); below the 256-bit modern bar and Grover-reduced to ~80-bit, though no practical collision is known."
+    },
+    {
+      "canonical": "SHA-256", "oid": "2.16.840.1.101.3.4.2.1",
+      "aliases": [
+        "sha256",
+        "sha-256",
+        "sha2-256"
+      ],
+      "name": "SHA-256",
+      "primitive": "hash",
+      "parameter_set": "256",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "SHA-2; Grover only reduces preimage security to 2^128, still safe."
+    },
+    {
+      "canonical": "SHA-384", "oid": "2.16.840.1.101.3.4.2.2",
+      "aliases": [
+        "sha384",
+        "sha-384",
+        "sha2-384"
+      ],
+      "name": "SHA-384",
+      "primitive": "hash",
+      "parameter_set": "384",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "SHA-2; large quantum margin."
+    },
+    {
+      "canonical": "SHA-512", "oid": "2.16.840.1.101.3.4.2.3",
+      "aliases": [
+        "sha512",
+        "sha-512",
+        "sha2-512"
+      ],
+      "name": "SHA-512",
+      "primitive": "hash",
+      "parameter_set": "512",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "SHA-2; large margin against quantum search."
+    },
+    {
+      "canonical": "SHA3-256", "oid": "2.16.840.1.101.3.4.2.8",
+      "aliases": [
+        "sha3-256",
+        "sha3_256",
+        "sha3256",
+        "keccak-256",
+        "sha3"
+      ],
+      "name": "SHA-3",
+      "primitive": "hash",
+      "parameter_set": "256",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Keccak-based; quantum-resistant at reduced level."
+    },
+    {
+      "canonical": "SHAKE256", "oid": "2.16.840.1.101.3.4.2.12",
+      "aliases": [
+        "shake256",
+        "shake-256"
+      ],
+      "name": "SHAKE256",
+      "primitive": "hash",
+      "parameter_set": "256",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Keccak extendable-output function; quantum-resistant at reduced level."
+    },
+    {
+      "canonical": "SHAKE128", "oid": "2.16.840.1.101.3.4.2.11",
+      "aliases": [
+        "shake128",
+        "shake-128"
+      ],
+      "name": "SHAKE128",
+      "primitive": "hash",
+      "parameter_set": "128",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Keccak extendable-output function (128-bit security level)."
+    },
+    {
+      "canonical": "SHA3-384", "oid": "2.16.840.1.101.3.4.2.9",
+      "aliases": [
+        "sha3-384",
+        "sha3_384",
+        "sha3384"
+      ],
+      "name": "SHA-3",
+      "primitive": "hash",
+      "parameter_set": "384",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Keccak-based SHA-3; large quantum margin."
+    },
+    {
+      "canonical": "SHA3-512", "oid": "2.16.840.1.101.3.4.2.10",
+      "aliases": [
+        "sha3-512",
+        "sha3_512",
+        "sha3512"
+      ],
+      "name": "SHA-3",
+      "primitive": "hash",
+      "parameter_set": "512",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Keccak-based SHA-3; large quantum margin."
+    },
+    {
+      "canonical": "SHA-224", "oid": "2.16.840.1.101.3.4.2.4",
+      "aliases": [
+        "sha224",
+        "sha-224",
+        "sha2-224"
+      ],
+      "name": "SHA-224",
+      "primitive": "hash",
+      "parameter_set": "224",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "SHA-2 family; truncated SHA-256."
+    },
+    {
+      "canonical": "SHA3-224", "oid": "2.16.840.1.101.3.4.2.7",
+      "aliases": [
+        "sha3-224",
+        "sha3_224",
+        "sha3224"
+      ],
+      "name": "SHA-3",
+      "primitive": "hash",
+      "parameter_set": "224",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Keccak-based SHA-3."
+    },
+    {
+      "canonical": "BLAKE2s",
+      "aliases": [
+        "blake2s"
+      ],
+      "name": "BLAKE2s",
+      "primitive": "hash",
+      "parameter_set": "256",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "BLAKE2s keyed hash; 32-byte output."
+    },
+    {
+      "canonical": "BLAKE2b",
+      "aliases": [
+        "blake2b",
+        "blake2"
+      ],
+      "name": "BLAKE2b",
+      "primitive": "hash",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Fast modern hash; no known weaknesses."
+    },
+    {
+      "canonical": "HMAC",
+      "aliases": [
+        "hmac",
+        "hs256",
+        "hs384",
+        "hs512",
+        "hmacsha256",
+        "hmacsha512"
+      ],
+      "name": "HMAC",
+      "primitive": "mac",
+      "family": "mac",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Security depends on the underlying hash; safe with SHA-2/SHA-3."
+    },
+    {
+      "canonical": "HKDF",
+      "aliases": [
+        "hkdf"
+      ],
+      "name": "HKDF",
+      "primitive": "kdf",
+      "family": "kdf",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "HMAC-based key derivation (RFC 5869); sound for deriving keys from high-entropy input."
+    },
+    {
+      "canonical": "PBKDF2", "oid": "1.2.840.113549.1.5.12",
+      "aliases": [
+        "pbkdf2",
+        "pbkdf2hmac",
+        "pbkdf2-hmac"
+      ],
+      "name": "PBKDF2",
+      "primitive": "kdf",
+      "family": "kdf",
+      "classical": "secure",
+      "quantum": "safe",
+      "cwe": [
+        "CWE-916"
+      ],
+      "rationale": "Acceptable KDF; needs high iteration count to resist brute force."
+    },
+    {
+      "canonical": "bcrypt",
+      "aliases": [
+        "bcrypt"
+      ],
+      "name": "bcrypt",
+      "primitive": "kdf",
+      "family": "kdf",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Adaptive password hashing; sound when cost factor is adequate."
+    },
+    {
+      "canonical": "scrypt", "oid": "1.3.6.1.4.1.11591.4.11",
+      "aliases": [
+        "scrypt"
+      ],
+      "name": "scrypt",
+      "primitive": "kdf",
+      "family": "kdf",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Memory-hard password KDF."
+    },
+    {
+      "canonical": "Argon2",
+      "aliases": [
+        "argon2",
+        "argon2id",
+        "argon2i",
+        "argon2d"
+      ],
+      "name": "Argon2",
+      "primitive": "kdf",
+      "family": "kdf",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Winner of the Password Hashing Competition; recommended."
+    },
+    {
+      "canonical": "ML-KEM-512", "oid": "2.16.840.1.101.3.4.4.1",
+      "aliases": [
+        "ml-kem-512",
+        "mlkem512",
+        "kyber512",
+        "kyber-512"
+      ],
+      "name": "ML-KEM",
+      "primitive": "kem",
+      "parameter_set": "512",
+      "family": "pqc",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 1,
+      "rationale": "NIST FIPS 203 post-quantum KEM (CRYSTALS-Kyber), security level 1."
+    },
+    {
+      "canonical": "ML-KEM-768", "oid": "2.16.840.1.101.3.4.4.2",
+      "aliases": [
+        "ml-kem-768",
+        "mlkem768",
+        "kyber768",
+        "kyber-768",
+        "kyber"
+      ],
+      "name": "ML-KEM",
+      "primitive": "kem",
+      "parameter_set": "768",
+      "family": "pqc",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 3,
+      "rationale": "NIST FIPS 203 post-quantum KEM (CRYSTALS-Kyber)."
+    },
+    {
+      "canonical": "ML-KEM-1024", "oid": "2.16.840.1.101.3.4.4.3",
+      "aliases": [
+        "ml-kem-1024",
+        "mlkem1024",
+        "kyber1024",
+        "kyber-1024"
+      ],
+      "name": "ML-KEM",
+      "primitive": "kem",
+      "parameter_set": "1024",
+      "family": "pqc",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 5,
+      "rationale": "NIST FIPS 203 post-quantum KEM (CRYSTALS-Kyber), security level 5."
+    },
+    {
+      "canonical": "ML-DSA-44", "oid": "2.16.840.1.101.3.4.3.17",
+      "aliases": [
+        "ml-dsa-44",
+        "mldsa44",
+        "dilithium2",
+        "dilithium-2"
+      ],
+      "name": "ML-DSA",
+      "primitive": "signature",
+      "parameter_set": "44",
+      "family": "pqc",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 2,
+      "rationale": "NIST FIPS 204 post-quantum signature (CRYSTALS-Dilithium), level 2."
+    },
+    {
+      "canonical": "ML-DSA-65", "oid": "2.16.840.1.101.3.4.3.18",
+      "aliases": [
+        "ml-dsa-65",
+        "mldsa65",
+        "dilithium3",
+        "dilithium-3",
+        "dilithium"
+      ],
+      "name": "ML-DSA",
+      "primitive": "signature",
+      "parameter_set": "65",
+      "family": "pqc",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 3,
+      "rationale": "NIST FIPS 204 post-quantum signature (CRYSTALS-Dilithium)."
+    },
+    {
+      "canonical": "ML-DSA-87", "oid": "2.16.840.1.101.3.4.3.19",
+      "aliases": [
+        "ml-dsa-87",
+        "mldsa87",
+        "dilithium5",
+        "dilithium-5"
+      ],
+      "name": "ML-DSA",
+      "primitive": "signature",
+      "parameter_set": "87",
+      "family": "pqc",
+      "classical": "secure",
+      "quantum": "safe",
+      "nist_quantum_level": 5,
+      "rationale": "NIST FIPS 204 post-quantum signature (CRYSTALS-Dilithium), level 5."
+    },
+    {
+      "canonical": "SLH-DSA",
+      "aliases": [
+        "slh-dsa",
+        "slhdsa",
+        "sphincs",
+        "sphincs+",
+        "sphincsplus",
+        "sphincs-sha2",
+        "sphincs-shake"
+      ],
+      "name": "SLH-DSA",
+      "primitive": "signature",
+      "family": "pqc",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "NIST FIPS 205 stateless hash-based post-quantum signature (SPHINCS+)."
+    },
+    {
+      "canonical": "SLH-DSA-SHA2-128s", "oid": "2.16.840.1.101.3.4.3.20",
+      "aliases": ["slh-dsa-sha2-128s", "slh_dsa_sha2_128s", "sphincs+-sha2-128s", "sphincs+-sha2-128s-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHA2-128s", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 1,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHA2-128s (SPHINCS+): small signatures, slow signing; NIST level 1."
+    },
+    {
+      "canonical": "SLH-DSA-SHA2-128f", "oid": "2.16.840.1.101.3.4.3.21",
+      "aliases": ["slh-dsa-sha2-128f", "slh_dsa_sha2_128f", "sphincs+-sha2-128f", "sphincs+-sha2-128f-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHA2-128f", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 1,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHA2-128f (SPHINCS+): fast signing, larger signatures; NIST level 1."
+    },
+    {
+      "canonical": "SLH-DSA-SHA2-192s", "oid": "2.16.840.1.101.3.4.3.22",
+      "aliases": ["slh-dsa-sha2-192s", "slh_dsa_sha2_192s", "sphincs+-sha2-192s", "sphincs+-sha2-192s-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHA2-192s", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 3,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHA2-192s (SPHINCS+): small signatures, slow signing; NIST level 3."
+    },
+    {
+      "canonical": "SLH-DSA-SHA2-192f", "oid": "2.16.840.1.101.3.4.3.23",
+      "aliases": ["slh-dsa-sha2-192f", "slh_dsa_sha2_192f", "sphincs+-sha2-192f", "sphincs+-sha2-192f-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHA2-192f", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 3,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHA2-192f (SPHINCS+): fast signing, larger signatures; NIST level 3."
+    },
+    {
+      "canonical": "SLH-DSA-SHA2-256s", "oid": "2.16.840.1.101.3.4.3.24",
+      "aliases": ["slh-dsa-sha2-256s", "slh_dsa_sha2_256s", "sphincs+-sha2-256s", "sphincs+-sha2-256s-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHA2-256s", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHA2-256s (SPHINCS+): small signatures, slow signing; NIST level 5."
+    },
+    {
+      "canonical": "SLH-DSA-SHA2-256f", "oid": "2.16.840.1.101.3.4.3.25",
+      "aliases": ["slh-dsa-sha2-256f", "slh_dsa_sha2_256f", "sphincs+-sha2-256f", "sphincs+-sha2-256f-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHA2-256f", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHA2-256f (SPHINCS+): fast signing, larger signatures; NIST level 5."
+    },
+    {
+      "canonical": "SLH-DSA-SHAKE-128s", "oid": "2.16.840.1.101.3.4.3.26",
+      "aliases": ["slh-dsa-shake-128s", "slh_dsa_shake_128s", "sphincs+-shake-128s", "sphincs+-shake-128s-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHAKE-128s", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 1,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHAKE-128s (SPHINCS+): small signatures, slow signing; NIST level 1."
+    },
+    {
+      "canonical": "SLH-DSA-SHAKE-128f", "oid": "2.16.840.1.101.3.4.3.27",
+      "aliases": ["slh-dsa-shake-128f", "slh_dsa_shake_128f", "sphincs+-shake-128f", "sphincs+-shake-128f-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHAKE-128f", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 1,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHAKE-128f (SPHINCS+): fast signing, larger signatures; NIST level 1."
+    },
+    {
+      "canonical": "SLH-DSA-SHAKE-192s", "oid": "2.16.840.1.101.3.4.3.28",
+      "aliases": ["slh-dsa-shake-192s", "slh_dsa_shake_192s", "sphincs+-shake-192s", "sphincs+-shake-192s-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHAKE-192s", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 3,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHAKE-192s (SPHINCS+): small signatures, slow signing; NIST level 3."
+    },
+    {
+      "canonical": "SLH-DSA-SHAKE-192f", "oid": "2.16.840.1.101.3.4.3.29",
+      "aliases": ["slh-dsa-shake-192f", "slh_dsa_shake_192f", "sphincs+-shake-192f", "sphincs+-shake-192f-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHAKE-192f", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 3,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHAKE-192f (SPHINCS+): fast signing, larger signatures; NIST level 3."
+    },
+    {
+      "canonical": "SLH-DSA-SHAKE-256s", "oid": "2.16.840.1.101.3.4.3.30",
+      "aliases": ["slh-dsa-shake-256s", "slh_dsa_shake_256s", "sphincs+-shake-256s", "sphincs+-shake-256s-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHAKE-256s", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHAKE-256s (SPHINCS+): small signatures, slow signing; NIST level 5."
+    },
+    {
+      "canonical": "SLH-DSA-SHAKE-256f", "oid": "2.16.840.1.101.3.4.3.31",
+      "aliases": ["slh-dsa-shake-256f", "slh_dsa_shake_256f", "sphincs+-shake-256f", "sphincs+-shake-256f-simple"],
+      "name": "SLH-DSA", "primitive": "signature", "parameter_set": "SHAKE-256f", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "NIST FIPS 205 SLH-DSA-SHAKE-256f (SPHINCS+): fast signing, larger signatures; NIST level 5."
+    },
+    {
+      "canonical": "Falcon",
+      "aliases": [
+        "falcon",
+        "fn-dsa",
+        "fndsa"
+      ],
+      "name": "Falcon",
+      "primitive": "signature",
+      "family": "pqc",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Lattice-based post-quantum signature, being standardised by NIST as FN-DSA (FIPS 206, not final as of 2026-12); parameter set not determinable."
+    },
+    {
+      "canonical": "Classic-McEliece",
+      "aliases": [
+        "classic-mceliece",
+        "mceliece",
+        "classicmceliece"
+      ],
+      "name": "Classic McEliece",
+      "primitive": "kem",
+      "family": "pqc",
+      "classical": "weak",
+      "quantum": "safe",
+      "rationale": "Code-based post-quantum KEM with very large public keys. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "Classic-McEliece-348864",
+      "aliases": ["classic-mceliece-348864", "mceliece348864"],
+      "name": "Classic McEliece", "primitive": "kem", "parameter_set": "348864", "family": "pqc",
+      "classical": "weak", "quantum": "safe", "nist_quantum_level": 1,
+      "rationale": "Code-based post-quantum KEM, parameter set 348864; NIST level 1. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "Classic-McEliece-348864f",
+      "aliases": ["classic-mceliece-348864f", "mceliece348864f"],
+      "name": "Classic McEliece", "primitive": "kem", "parameter_set": "348864f", "family": "pqc",
+      "classical": "weak", "quantum": "safe", "nist_quantum_level": 1,
+      "rationale": "Code-based post-quantum KEM, parameter set 348864f (fast key generation); NIST level 1. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "Classic-McEliece-460896",
+      "aliases": ["classic-mceliece-460896", "mceliece460896"],
+      "name": "Classic McEliece", "primitive": "kem", "parameter_set": "460896", "family": "pqc",
+      "classical": "weak", "quantum": "safe", "nist_quantum_level": 3,
+      "rationale": "Code-based post-quantum KEM, parameter set 460896; NIST level 3. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "Classic-McEliece-460896f",
+      "aliases": ["classic-mceliece-460896f", "mceliece460896f"],
+      "name": "Classic McEliece", "primitive": "kem", "parameter_set": "460896f", "family": "pqc",
+      "classical": "weak", "quantum": "safe", "nist_quantum_level": 3,
+      "rationale": "Code-based post-quantum KEM, parameter set 460896f (fast key generation); NIST level 3. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "Classic-McEliece-6688128",
+      "aliases": ["classic-mceliece-6688128", "mceliece6688128"],
+      "name": "Classic McEliece", "primitive": "kem", "parameter_set": "6688128", "family": "pqc",
+      "classical": "weak", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Code-based post-quantum KEM, parameter set 6688128; NIST level 5. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "Classic-McEliece-6688128f",
+      "aliases": ["classic-mceliece-6688128f", "mceliece6688128f"],
+      "name": "Classic McEliece", "primitive": "kem", "parameter_set": "6688128f", "family": "pqc",
+      "classical": "weak", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Code-based post-quantum KEM, parameter set 6688128f (fast key generation); NIST level 5. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "Classic-McEliece-6960119",
+      "aliases": ["classic-mceliece-6960119", "mceliece6960119"],
+      "name": "Classic McEliece", "primitive": "kem", "parameter_set": "6960119", "family": "pqc",
+      "classical": "weak", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Code-based post-quantum KEM, parameter set 6960119; NIST level 5. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "Classic-McEliece-6960119f",
+      "aliases": ["classic-mceliece-6960119f", "mceliece6960119f"],
+      "name": "Classic McEliece", "primitive": "kem", "parameter_set": "6960119f", "family": "pqc",
+      "classical": "weak", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Code-based post-quantum KEM, parameter set 6960119f (fast key generation); NIST level 5. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "Classic-McEliece-8192128",
+      "aliases": ["classic-mceliece-8192128", "mceliece8192128"],
+      "name": "Classic McEliece", "primitive": "kem", "parameter_set": "8192128", "family": "pqc",
+      "classical": "weak", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Code-based post-quantum KEM, parameter set 8192128; NIST level 5. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "Classic-McEliece-8192128f",
+      "aliases": ["classic-mceliece-8192128f", "mceliece8192128f"],
+      "name": "Classic McEliece", "primitive": "kem", "parameter_set": "8192128f", "family": "pqc",
+      "classical": "weak", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Code-based post-quantum KEM, parameter set 8192128f (fast key generation); NIST level 5. BSI (Hinweise zu Classic McEliece, dated 2026-09-29, published 2026-10-01): recent structural (key-recovery/distinguisher) cryptanalysis of binary Goppa codes erodes the security margin; no practical attack on the TR-02102-1 parameter sets yet, but not to be used in new developments; hybrid use only, TR-02102-1 revision expected early 2027. Shor/Grover do not apply. https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf"
+    },
+    {
+      "canonical": "FrodoKEM",
+      "aliases": [
+        "frodokem",
+        "frodo"
+      ],
+      "name": "FrodoKEM",
+      "primitive": "kem",
+      "family": "pqc",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Conservative lattice-based (LWE) post-quantum KEM."
+    },
+    {
+      "canonical": "FrodoKEM-640-AES",
+      "aliases": ["frodokem-640-aes", "frodokem640aes", "frodo-640-aes"],
+      "name": "FrodoKEM", "primitive": "kem", "parameter_set": "640-AES", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 1,
+      "rationale": "Conservative lattice-based (LWE) post-quantum KEM, 640-bit parameter set with AES as the internal PRF; NIST level 1."
+    },
+    {
+      "canonical": "FrodoKEM-640-SHAKE",
+      "aliases": ["frodokem-640-shake", "frodokem640shake", "frodo-640-shake"],
+      "name": "FrodoKEM", "primitive": "kem", "parameter_set": "640-SHAKE", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 1,
+      "rationale": "Conservative lattice-based (LWE) post-quantum KEM, 640-bit parameter set with SHAKE as the internal PRF; NIST level 1."
+    },
+    {
+      "canonical": "FrodoKEM-976-AES",
+      "aliases": ["frodokem-976-aes", "frodokem976aes", "frodo-976-aes"],
+      "name": "FrodoKEM", "primitive": "kem", "parameter_set": "976-AES", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 3,
+      "rationale": "Conservative lattice-based (LWE) post-quantum KEM, 976-bit parameter set with AES as the internal PRF; NIST level 3."
+    },
+    {
+      "canonical": "FrodoKEM-976-SHAKE",
+      "aliases": ["frodokem-976-shake", "frodokem976shake", "frodo-976-shake"],
+      "name": "FrodoKEM", "primitive": "kem", "parameter_set": "976-SHAKE", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 3,
+      "rationale": "Conservative lattice-based (LWE) post-quantum KEM, 976-bit parameter set with SHAKE as the internal PRF; NIST level 3."
+    },
+    {
+      "canonical": "FrodoKEM-1344-AES",
+      "aliases": ["frodokem-1344-aes", "frodokem1344aes", "frodo-1344-aes"],
+      "name": "FrodoKEM", "primitive": "kem", "parameter_set": "1344-AES", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Conservative lattice-based (LWE) post-quantum KEM, 1344-bit parameter set with AES as the internal PRF; NIST level 5."
+    },
+    {
+      "canonical": "FrodoKEM-1344-SHAKE",
+      "aliases": ["frodokem-1344-shake", "frodokem1344shake", "frodo-1344-shake"],
+      "name": "FrodoKEM", "primitive": "kem", "parameter_set": "1344-SHAKE", "family": "pqc",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Conservative lattice-based (LWE) post-quantum KEM, 1344-bit parameter set with SHAKE as the internal PRF; NIST level 5."
+    },
+    {
+      "canonical": "HQC",
+      "aliases": ["hqc"],
+      "name": "HQC", "primitive": "kem", "family": "pqc",
+      "classical": "secure", "quantum": "safe",
+      "rationale": "Code-based post-quantum KEM, selected by NIST in March 2025 (NIST IR 8545); parameter set not determinable. The standard is not yet published (2026-12); BSI TR-02102-1 (2026-01): use once the standard exists."
+    },
+    {
+      "canonical": "XMSS",
+      "aliases": ["xmss", "xmssmt", "xmss-mt", "xmss^mt"],
+      "name": "XMSS", "primitive": "signature", "family": "post-quantum",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Stateful hash-based signature (RFC 8391, XMSS/XMSS^MT); quantum-resistant."
+    },
+    {
+      "canonical": "HSS", "oid": "1.2.840.113549.1.9.16.3.17",
+      "aliases": ["hss", "lms-hss", "lms/hss"],
+      "name": "HSS", "primitive": "signature", "family": "post-quantum",
+      "classical": "secure", "quantum": "safe", "nist_quantum_level": 5,
+      "rationale": "Hierarchical stateful hash-based signature (RFC 8554, LMS/HSS); quantum-resistant."
+    },
+    {
+      "canonical": "TLS",
+      "aliases": [
+        "tls",
+        "ssltls"
+      ],
+      "name": "TLS",
+      "primitive": "protocol",
+      "family": "protocol",
+      "classical": "unknown",
+      "quantum": "unknown",
+      "rationale": "Transport protocol; concrete safety depends on negotiated version and cipher suite."
+    },
+    {
+      "canonical": "RC2", "oid": "1.2.840.113549.3.2",
+      "aliases": [
+        "rc2"
+      ],
+      "name": "RC2",
+      "primitive": "block-cipher",
+      "parameter_set": "64",
+      "family": "symmetric-block",
+      "classical": "broken",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "64-bit block legacy cipher; deprecated, related-key weaknesses."
+    },
+    {
+      "canonical": "Salsa20",
+      "aliases": [
+        "salsa20"
+      ],
+      "name": "Salsa20",
+      "primitive": "stream-cipher",
+      "parameter_set": "256",
+      "family": "symmetric-stream",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Stream cipher (eSTREAM); ChaCha20 is its preferred successor."
+    },
+    {
+      "canonical": "ChaCha20",
+      "aliases": [
+        "chacha20",
+        "xchacha20",
+        "xchacha20-stream"
+      ],
+      "name": "ChaCha20",
+      "primitive": "stream-cipher",
+      "parameter_set": "256",
+      "family": "symmetric-stream",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "Stream cipher (RFC 8439); secure with a 256-bit key. Without an authenticator (Poly1305) it provides confidentiality only — see ChaCha20-Poly1305 for the AEAD."
+    },
+    {
+      "canonical": "Twofish",
+      "aliases": [
+        "twofish"
+      ],
+      "name": "Twofish",
+      "primitive": "block-cipher",
+      "parameter_set": "256",
+      "family": "symmetric-block",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "128-bit block AES finalist; sound but rarely used vs AES."
+    },
+    {
+      "canonical": "MD2", "oid": "1.2.840.113549.2.2",
+      "aliases": [
+        "md2"
+      ],
+      "name": "MD2",
+      "primitive": "hash",
+      "family": "hash",
+      "classical": "broken",
+      "quantum": "unsafe",
+      "cwe": [
+        "CWE-327",
+        "CWE-328"
+      ],
+      "rationale": "Broken legacy hash; collisions and preimage weaknesses."
+    },
+    {
+      "canonical": "SHA-512/224", "oid": "2.16.840.1.101.3.4.2.5",
+      "aliases": [
+        "sha512/224",
+        "sha-512/224",
+        "sha512224"
+      ],
+      "name": "SHA-512/224",
+      "primitive": "hash",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "SHA-512 truncated to 224 bits (FIPS 180-4)."
+    },
+    {
+      "canonical": "SHA-512/256", "oid": "2.16.840.1.101.3.4.2.6",
+      "aliases": [
+        "sha512/256",
+        "sha-512/256",
+        "sha512256"
+      ],
+      "name": "SHA-512/256",
+      "primitive": "hash",
+      "family": "hash",
+      "classical": "secure",
+      "quantum": "safe",
+      "rationale": "SHA-512 truncated to 256 bits (FIPS 180-4)."
+    },
+    {"canonical": "AES-128-GCM-SIV", "aliases": ["aes-128-gcm-siv", "aes128gcmsiv", "aes_128_gcm_siv"], "name": "AES", "primitive": "ae", "parameter_set": "128", "mode": "gcm-siv", "family": "symmetric-block", "classical": "secure", "quantum": "safe", "nist_quantum_level": 1, "rationale": "Nonce-misuse-resistant AEAD (RFC 8452); recommended by BSI TR-02102-1 (2026-01), Table 3.2."},
+    {"canonical": "AES-256-GCM-SIV", "aliases": ["aes-256-gcm-siv", "aes256gcmsiv", "aes_256_gcm_siv"], "name": "AES", "primitive": "ae", "parameter_set": "256", "mode": "gcm-siv", "family": "symmetric-block", "classical": "secure", "quantum": "safe", "nist_quantum_level": 5, "rationale": "Nonce-misuse-resistant AEAD (RFC 8452); 256-bit key keeps >=128-bit security under Grover. Recommended by BSI TR-02102-1 (2026-01), Table 3.2."},
+    {"canonical": "AES-GCM-SIV", "aliases": ["aes-gcm-siv", "aesgcmsiv"], "name": "AES", "primitive": "ae", "mode": "gcm-siv", "family": "symmetric-block", "classical": "secure", "quantum": "safe", "rationale": "AES-GCM-SIV (RFC 8452), key size not statically determinable; recommended by BSI TR-02102-1 (2026-01), Table 3.2."},
+    {"canonical": "AES-KW", "aliases": ["aes-kw", "aeskw", "aes-wrap", "aeswrap", "aes-key-wrap", "aeskeywrap"], "name": "AES", "primitive": "key-wrap", "mode": "kw", "family": "symmetric-block", "classical": "secure", "quantum": "safe", "rationale": "AES Key Wrap (NIST SP 800-38F, RFC 3394); BSI TR-02102-1 (2026-01) section 3.3 recommends KW/KWP for particularly high requirements."},
+    {"canonical": "AES-KWP", "aliases": ["aes-kwp", "aeskwp", "aes-wrap-pad", "aeswrappad", "aes-key-wrap-pad"], "name": "AES", "primitive": "key-wrap", "mode": "kwp", "family": "symmetric-block", "classical": "secure", "quantum": "safe", "rationale": "AES Key Wrap with Padding (NIST SP 800-38F, RFC 5649); recommended by BSI TR-02102-1 (2026-01) section 3.3."},
+    {"canonical": "KMAC128", "aliases": ["kmac128", "kmac-128"], "name": "KMAC128", "primitive": "mac", "family": "mac", "classical": "secure", "quantum": "safe", "rationale": "Keccak-based MAC (NIST SP 800-185); recommended by BSI TR-02102-1 (2026-01), Table 5.1."},
+    {"canonical": "KMAC256", "aliases": ["kmac256", "kmac-256", "kmac"], "name": "KMAC256", "primitive": "mac", "family": "mac", "classical": "secure", "quantum": "safe", "rationale": "Keccak-based MAC (NIST SP 800-185); recommended by BSI TR-02102-1 (2026-01), Table 5.1. A bare 'KMAC' is read as KMAC256."},
+    {"canonical": "GMAC", "aliases": ["gmac", "aes-gmac", "aesgmac"], "name": "GMAC", "primitive": "mac", "family": "mac", "classical": "secure", "quantum": "safe", "rationale": "GCM without plaintext (NIST SP 800-38D); recommended by BSI TR-02102-1 (2026-01), Table 5.1. Not a PRF, and a nonce must never repeat."},
+    {"canonical": "ECKDSA", "aliases": ["eckdsa", "ec-kcdsa", "eckcdsa"], "name": "EC-KCDSA", "primitive": "signature", "family": "asymmetric", "classical": "secure", "quantum": "unsafe", "rationale": "Korean EC signature (ISO/IEC 14888-3); recommended by BSI TR-02102-1 (2026-01), Table 5.5, classical signatures until 2035. Broken by Shor."},
+    {"canonical": "ECGDSA", "aliases": ["ecgdsa", "ec-gdsa"], "name": "EC-GDSA", "primitive": "signature", "family": "asymmetric", "classical": "secure", "quantum": "unsafe", "rationale": "German EC signature (ISO/IEC 14888-3, BSI TR-03111); recommended by BSI TR-02102-1 (2026-01), Table 5.5, classical signatures until 2035. Broken by Shor."},
+    {"canonical": "DLIES", "aliases": ["dlies"], "name": "DLIES", "primitive": "pke", "family": "asymmetric", "classical": "secure", "quantum": "unsafe", "rationale": "Discrete-log integrated encryption scheme; BSI TR-02102-1 (2026-01) Table 2.2: >= 3000 bits, recommended until 2031. Broken by Shor."},
+    {"canonical": "ECIES", "aliases": ["ecies", "eclies"], "name": "ECIES", "primitive": "pke", "family": "asymmetric", "classical": "secure", "quantum": "unsafe", "rationale": "Elliptic-curve integrated encryption scheme; BSI TR-02102-1 (2026-01) Table 2.2: >= 250 bits, recommended until 2031. Broken by Shor."},
+    {"canonical": "EC-BP320", "aliases": ["bp-320", "bp320", "brainpoolp320r1"], "name": "EC", "primitive": "key-agree", "parameter_set": "320", "family": "asymmetric", "classical": "secure", "quantum": "unsafe", "rationale": "Brainpool P-320r1 (RFC 5639); recommended EC parameters in BSI TR-02102-1 (2026-01), Table B.3. Broken by Shor."},
+    {"canonical": "FN-DSA-512", "aliases": ["fn-dsa-512", "fndsa512", "falcon-512", "falcon512", "falcon-padded-512"], "name": "FN-DSA", "primitive": "signature", "parameter_set": "512", "family": "pqc", "classical": "secure", "quantum": "safe", "nist_quantum_level": 1, "rationale": "Falcon-512, being standardised by NIST as FN-DSA (FIPS 206). As of 2026-12 FIPS 206 is not final, and the BSI does not list it in TR-02102-1."},
+    {"canonical": "FN-DSA-1024", "aliases": ["fn-dsa-1024", "fndsa1024", "falcon-1024", "falcon1024", "falcon-padded-1024"], "name": "FN-DSA", "primitive": "signature", "parameter_set": "1024", "family": "pqc", "classical": "secure", "quantum": "safe", "nist_quantum_level": 5, "rationale": "Falcon-1024, being standardised by NIST as FN-DSA (FIPS 206). As of 2026-12 FIPS 206 is not final, and the BSI does not list it in TR-02102-1."},
+    {"canonical": "HQC-128", "aliases": ["hqc-128", "hqc128"], "name": "HQC", "primitive": "kem", "parameter_set": "128", "family": "pqc", "classical": "secure", "quantum": "safe", "nist_quantum_level": 1, "rationale": "Code-based KEM selected by NIST in March 2025 (NIST IR 8545); the standard is not yet published (2026-12). BSI: use once the standard exists."},
+    {"canonical": "HQC-192", "aliases": ["hqc-192", "hqc192"], "name": "HQC", "primitive": "kem", "parameter_set": "192", "family": "pqc", "classical": "secure", "quantum": "safe", "nist_quantum_level": 3, "rationale": "Code-based KEM selected by NIST in March 2025 (NIST IR 8545); the standard is not yet published (2026-12). BSI: use once the standard exists."},
+    {"canonical": "HQC-256", "aliases": ["hqc-256", "hqc256"], "name": "HQC", "primitive": "kem", "parameter_set": "256", "family": "pqc", "classical": "secure", "quantum": "safe", "nist_quantum_level": 5, "rationale": "Code-based KEM selected by NIST in March 2025 (NIST IR 8545); the standard is not yet published (2026-12). BSI: use once the standard exists."},
+    {"canonical": "X25519MLKEM768", "aliases": ["x25519mlkem768", "x25519-mlkem768", "x25519_mlkem768", "mlkem768x25519", "mlkem768-x25519"], "name": "X25519MLKEM768", "primitive": "kem", "parameter_set": "768", "family": "hybrid", "classical": "secure", "quantum": "safe", "nist_quantum_level": 3, "components": ["X25519", "ML-KEM-768"], "rationale": "PQ/T hybrid key agreement X25519 + ML-KEM-768: TLS 1.3 group 0x11EC (RFC 10024, August 2026), SSH mlkem768x25519-sha256 (OpenSSH default since 10.0). Quantum-safe while ML-KEM holds, classically at least as strong as X25519. BSI TR-02102-2/-4 (2026-01) name only the NIST-curve variants SecP256r1MLKEM768/SecP384r1MLKEM1024; X25519 is not among the BSI-recommended groups."},
+    {"canonical": "SecP256r1MLKEM768", "aliases": ["secp256r1mlkem768", "p256mlkem768", "p-256-mlkem768", "mlkem768nistp256", "mlkem768p256"], "name": "SecP256r1MLKEM768", "primitive": "kem", "parameter_set": "768", "family": "hybrid", "classical": "secure", "quantum": "safe", "nist_quantum_level": 3, "components": ["EC-P256", "ML-KEM-768"], "rationale": "PQ/T hybrid key agreement ECDH P-256 + ML-KEM-768: TLS 1.3 group 0x11EB (RFC 10024, August 2026), SSH mlkem768nistp256-sha256 (draft-ietf-sshm-mlkem-hybrid-kex). BSI TR-02102-2/-4 (2026-01) intend to recommend it once the RFC is adopted; for TLS that RFC (10024) exists since August 2026, the formal BSI recommendation is expected with the next TR revision."},
+    {"canonical": "SecP384r1MLKEM1024", "aliases": ["secp384r1mlkem1024", "p384mlkem1024", "p-384-mlkem1024", "mlkem1024nistp384", "mlkem1024p384"], "name": "SecP384r1MLKEM1024", "primitive": "kem", "parameter_set": "1024", "family": "hybrid", "classical": "secure", "quantum": "safe", "nist_quantum_level": 5, "components": ["EC-P384", "ML-KEM-1024"], "rationale": "PQ/T hybrid key agreement ECDH P-384 + ML-KEM-1024: TLS 1.3 group 0x11ED (RFC 10024, August 2026), SSH mlkem1024nistp384-sha384 (draft-ietf-sshm-mlkem-hybrid-kex). BSI TR-02102-2/-4 (2026-01) intend to recommend it once the RFC is adopted; for TLS that RFC (10024) exists since August 2026, the formal BSI recommendation is expected with the next TR revision."},
+    {"canonical": "X25519Kyber768Draft00", "aliases": ["x25519kyber768draft00", "x25519kyber768", "x25519kyber768draft"], "name": "X25519Kyber768Draft00", "primitive": "kem", "parameter_set": "768", "family": "hybrid", "classical": "weak", "quantum": "safe", "components": ["X25519", "Kyber-768 (pre-standard)"], "rationale": "Pre-standard hybrid (TLS group 0x6399, round-3 Kyber, not FIPS 203). Obsolete: browsers and servers moved to X25519MLKEM768 in 2024/2025. Replace it; the codepoint will disappear."},
+    {"canonical": "sntrup761x25519-sha512", "aliases": ["sntrup761x25519", "sntrup761x25519sha512", "sntrup761x25519-sha512@openssh.com"], "name": "sntrup761x25519", "primitive": "kem", "family": "hybrid", "classical": "secure", "quantum": "safe", "nist_quantum_level": 2, "components": ["X25519", "NTRU-Prime"], "rationale": "PQ/T hybrid SSH key exchange X25519 + Streamlined NTRU Prime 761 (OpenSSH default 9.0-9.9). Quantum-safe hybrid, but neither NIST-standardised nor BSI-recommended; prefer mlkem768x25519-sha256 or the NIST-curve ML-KEM hybrids."},
+    {"canonical": "FFDHE-2048", "aliases": ["ffdhe2048", "ffdhe-2048"], "name": "DH", "primitive": "key-agree", "parameter_set": "2048", "family": "asymmetric", "classical": "weak", "quantum": "unsafe", "rationale": "RFC 7919 finite-field DH group (2048 bits). Below the BSI minimum of 3000 bits (TR-02102-1 Table 2.2). Broken by Shor."},
+    {"canonical": "FFDHE-3072", "aliases": ["ffdhe3072", "ffdhe-3072"], "name": "DH", "primitive": "key-agree", "parameter_set": "3072", "family": "asymmetric", "classical": "secure", "quantum": "unsafe", "rationale": "RFC 7919 finite-field DH group (3072 bits). Recommended by BSI TR-02102-2 (2026-01), Tables 6 and 10 (TLS 1.2 until 2029, TLS 1.3 until 2031). Broken by Shor."},
+    {"canonical": "FFDHE-4096", "aliases": ["ffdhe4096", "ffdhe-4096"], "name": "DH", "primitive": "key-agree", "parameter_set": "4096", "family": "asymmetric", "classical": "secure", "quantum": "unsafe", "rationale": "RFC 7919 finite-field DH group (4096 bits). Recommended by BSI TR-02102-2 (2026-01), Tables 6 and 10 (TLS 1.2 until 2029, TLS 1.3 until 2031). Broken by Shor."},
+    {"canonical": "FFDHE-6144", "aliases": ["ffdhe6144", "ffdhe-6144"], "name": "DH", "primitive": "key-agree", "parameter_set": "6144", "family": "asymmetric", "classical": "secure", "quantum": "unsafe", "rationale": "RFC 7919 finite-field DH group (6144 bits). Broken by Shor."},
+    {"canonical": "FFDHE-8192", "aliases": ["ffdhe8192", "ffdhe-8192"], "name": "DH", "primitive": "key-agree", "parameter_set": "8192", "family": "asymmetric", "classical": "secure", "quantum": "unsafe", "rationale": "RFC 7919 finite-field DH group (8192 bits). Broken by Shor."}
+  ]
+}

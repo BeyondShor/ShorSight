@@ -1,0 +1,54 @@
+name: Bug report
+description: Something is wrong — a crash, a wrong/missing detection, or bad output.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! For **detection** bugs (a crypto asset missed or
+        wrongly reported), the smallest reproducing snippet is worth a thousand words.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you observe, and what did you expect instead?
+      placeholder: "ShorSight reported RSA-2048 as quantum-safe, but it should be quantum-unsafe."
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: The command you ran and, ideally, a tiny code/config/pcap snippet that triggers it.
+      render: shell
+      placeholder: |
+        $ shorsight scan ./snippet.py
+        # snippet.py:
+        from Crypto.PublicKey import RSA
+        RSA.generate(2048)
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Actual output (CBOM / CLI)
+      description: Paste the relevant CBOM fragment or CLI output.
+      render: json
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: ShorSight version
+      description: "Output of `shorsight --version` (or the commit hash)."
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Python version and OS.
+      placeholder: "Python 3.12 on Ubuntu 24.04"
+    validations:
+      required: true

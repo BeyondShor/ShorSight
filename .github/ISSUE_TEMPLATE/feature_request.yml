@@ -1,0 +1,33 @@
+name: Feature request
+description: Propose a new detector, language, crypto source, compliance standard, or capability.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: What can't you do today, and why does it matter for a crypto inventory?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Language detector (new language / deeper detection)
+        - Crypto library / algorithm signature
+        - Crypto source beyond code (certs, keystores, TLS/SSH config, IaC/KMS)
+        - Network capture depth
+        - CVE/CWE accuracy
+        - Compliance / governance (standards, waivers, output formats)
+        - Inventory UI / report
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How might it work? Link primary sources for any standard/policy values (so they can be transcribed, not guessed).
+    validations:
+      required: false

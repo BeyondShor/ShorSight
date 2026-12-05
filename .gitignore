@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# virtualenv
+.venv/
+venv/
+
+# caches
+.pytest_cache/
+.cache/
+.mypy_cache/
+.ruff_cache/
+
+# tool cache (CVE lookups)
+~/.cache/shorsight/
+
+# editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# local scan artifacts
+*.cbom.json
+/tmp/

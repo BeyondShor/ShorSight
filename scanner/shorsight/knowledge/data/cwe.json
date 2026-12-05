@@ -1,0 +1,55 @@
+{
+  "_comment": "Curated, crypto-relevant subset of MITRE CWE. Resolved offline so the 'why is this weak' explanation is reproducible without network access. Extend as needed.",
+  "cwes": {
+    "CWE-327": {
+      "name": "Use of a Broken or Risky Cryptographic Algorithm",
+      "description": "The product uses a cryptographic algorithm or protocol that is broken or has significant known weaknesses.",
+      "mitigation": "Migrate to a current, standardized algorithm (e.g. AES-GCM, SHA-256/3, Ed25519); for post-quantum needs use ML-KEM/ML-DSA."
+    },
+    "CWE-328": {
+      "name": "Use of Weak Hash",
+      "description": "The product uses a hashing algorithm that is no longer collision-resistant (e.g. MD5, SHA-1).",
+      "mitigation": "Use SHA-256/512 or SHA-3; for passwords use Argon2/scrypt/bcrypt."
+    },
+    "CWE-326": {
+      "name": "Inadequate Encryption Strength",
+      "description": "The product uses an algorithm with a key size below current security recommendations (e.g. RSA-1024).",
+      "mitigation": "Use >=2048-bit RSA / >=256-bit ECC, or migrate to post-quantum schemes for long-term confidentiality."
+    },
+    "CWE-329": {
+      "name": "Generation of Predictable IV with CBC Mode",
+      "description": "The product uses CBC mode without a properly random, unpredictable initialization vector.",
+      "mitigation": "Use an authenticated mode (AES-GCM, ChaCha20-Poly1305) or ensure a fresh random IV per message."
+    },
+    "CWE-323": {
+      "name": "Reusing a Nonce, Key Pair in Encryption",
+      "description": "Reuse of a nonce/key pair undermines the confidentiality and integrity guarantees of the cipher.",
+      "mitigation": "Ensure unique nonces per key; prefer misuse-resistant AEAD constructions."
+    },
+    "CWE-916": {
+      "name": "Use of Password Hash With Insufficient Computational Effort",
+      "description": "A password is hashed with insufficient work factor, making brute-force feasible.",
+      "mitigation": "Use Argon2id/scrypt/bcrypt or PBKDF2 with a high iteration count and per-user salt."
+    },
+    "CWE-319": {
+      "name": "Cleartext Transmission of Sensitive Information",
+      "description": "Sensitive data is transmitted without encryption over a network channel.",
+      "mitigation": "Use TLS 1.2+/1.3 for all sensitive transport; disable plaintext fallbacks."
+    },
+    "CWE-295": {
+      "name": "Improper Certificate Validation",
+      "description": "The product does not validate, or incorrectly validates, an X.509 certificate.",
+      "mitigation": "Enable full certificate and hostname verification; do not disable TLS verification."
+    },
+    "CWE-330": {
+      "name": "Use of Insufficiently Random Values",
+      "description": "The product uses insufficiently random values in a security context.",
+      "mitigation": "Use a CSPRNG (e.g. Python 'secrets', os.urandom) for keys, IVs, tokens."
+    },
+    "CWE-338": {
+      "name": "Use of Cryptographically Weak PRNG",
+      "description": "A non-cryptographic PRNG (e.g. random.random) is used for a security-sensitive value.",
+      "mitigation": "Replace with a cryptographically secure RNG."
+    }
+  }
+}
