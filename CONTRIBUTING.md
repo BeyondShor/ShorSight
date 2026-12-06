@@ -49,7 +49,8 @@ scanner/shorsight/
                  non-code ones (certs, configs, keystores, manual)
   knowledge/     crypto knowledge base + data/*.json (algorithms, libraries, OIDs, policy)
   assessment/    declared + installed package versions, CVE/CWE enrichment (OSV / NVD)
-  network/       pcap parsing and the live endpoint scan (nmap / ssh-audit / testssl.sh)
+  network/       pcap parsing and the live endpoint scan: built-in TLS/SSH probes, the TLS 1.3
+                 key-exchange group probe, STARTTLS, and nmap / ssh-audit / testssl.sh when present
   cbom/          CBOM builder, merge, JSON schema + validation
   governance/    compliance (BSI TR-02102), Mosca risk, CAMM maturity, SARIF
   inventory/     stdlib-only web server, static UI, .xlsx workbook

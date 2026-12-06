@@ -88,6 +88,7 @@ shorsight <command> [targets/file] [options]
 | [`camm`](#shorsight-camm) | crypto-agility maturity — `--interview` walks the questionnaire |
 | [`enrich`](#shorsight-enrich) | stamp the governance answers into a CBOM |
 | [`govern`](#shorsight-govern) | all three governance analyses at once |
+| [`serve`](#shorsight-serve) | the local web app: load, scan and explore inventories in the browser |
 | [`serve`](#shorsight-serve) | launch the interactive web app |
 
 ## A five-minute tour
