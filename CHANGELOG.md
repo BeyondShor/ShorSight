@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **New web interface**, in the design of beyond-shor.eu: light and dark mode (follows the system,
+  can be switched), larger type, one colour for quantum-safe and one for broken or quantum-unsafe.
+  Share bars replace the donut chart, plain words replace the emoji markers.
+- Table rows, matrix cells and filters work with the keyboard; Escape closes the detail panel.
+- The page embeds its two fonts (SIL OFL 1.1, see `inventory/static/FONTS.txt`), so a report is
+  still one file that loads nothing from the network.
+
 ## 0.3.0 — 2026-12-05
 
 Post-quantum readiness of live endpoints, and a policy re-read against the official BSI documents.

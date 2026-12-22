@@ -13,7 +13,7 @@ function makeEl(tag='div'){
   return e;
 }
 globalThis.document = {createElement:makeEl, body:makeEl('body'),
-  documentElement:{clientWidth:1200,clientHeight:800},
+  documentElement:{clientWidth:1200,clientHeight:800,dataset:{}},
   querySelector:()=>makeEl(), querySelectorAll:()=>[], getElementById:()=>makeEl(),
   addEventListener(){}, activeElement:null};
 globalThis.window = {addEventListener(){}, __SERVE__:false, location:{href:''}};

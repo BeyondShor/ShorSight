@@ -49,20 +49,20 @@ def test_index_html_has_the_expected_script_blocks():
     assert len(blocks) == 2, f"expected 2 application script blocks, found {len(blocks)}"
 
 
-def test_every_source_kind_has_an_icon():
+def test_every_source_kind_has_a_name():
     """The UI must not lag the scanner.
 
     `model.SOURCE_KINDS` is the canonical registry of provenance kinds a CBOM can carry; the
     inventory renders one icon per kind. Adding a source to the scanner without teaching the
-    UI about it would silently show a bullet placeholder instead of the source — so this test
-    fails until the icon map is updated too."""
+    UI about it would silently show the generic word "source" instead — so this test
+    fails until the map is updated too."""
     from shorsight.model import SOURCE_KINDS
     html = _INDEX.read_text(encoding="utf-8")
-    m = re.search(r"const SRC_ICON=\{(.*?)\};", html, re.DOTALL)
-    assert m, "SRC_ICON map not found in index.html"
-    icons = set(re.findall(r"([A-Za-z_][\w-]*)\s*:", m.group(1)))
-    missing = sorted(set(SOURCE_KINDS) - icons)
-    assert not missing, f"the UI has no provenance icon for: {', '.join(missing)}"
+    m = re.search(r"const SRC_NAME=\{(.*?)\};", html, re.DOTALL)
+    assert m, "SRC_NAME map not found in index.html"
+    names = set(re.findall(r"([A-Za-z_][\w-]*)\s*:", m.group(1)))
+    missing = sorted(set(SOURCE_KINDS) - names)
+    assert not missing, f"the UI has no name for the source kind: {', '.join(missing)}"
 
 
 def test_untrusted_values_cannot_break_the_layout():

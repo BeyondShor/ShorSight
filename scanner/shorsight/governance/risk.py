@@ -166,9 +166,9 @@ def _summary(a: dict, category: str) -> str:
     if category == "acute":
         broken = a["classical"] in ("broken", "weak")
         if broken:
-            base = ("Broken with today's computers — replace immediately."
+            base = ("Broken with today's computers, replace immediately."
                     if a["classical"] == "broken"
-                    else "Weak with today's computers — should be replaced.")
+                    else "Weak with today's computers and should be replaced.")
         else:
             base = _cve_caveat(a)
         extra = []
@@ -181,7 +181,7 @@ def _summary(a: dict, category: str) -> str:
         if a["quantum"] == "unsafe":
             return "Secure today, but a future quantum computer (Shor's algorithm) can break it."
         return "Quantum resistance unknown — treated as at-risk as a precaution."
-    return "Quantum-safe and secure today — no action needed."
+    return "Quantum-safe and secure today, no action needed."
 
 
 def analyze(cbom: dict, config) -> dict:
