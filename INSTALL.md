@@ -117,7 +117,7 @@ as `shorsight-<version>-py3-none-any.whl`. Install that file the same way, point
 it:
 
 ```bash
-pipx install './shorsight-0.3.0-py3-none-any.whl[all]'
+pipx install './shorsight-0.4.0-py3-none-any.whl[all]'
 ```
 
 ### Installing without an internet connection

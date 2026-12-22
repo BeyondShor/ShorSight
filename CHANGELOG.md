@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-22
+
+A new web interface.
 
 ### Changed
 - **New web interface**, in the design of beyond-shor.eu: light and dark mode (follows the system,
@@ -9,6 +11,10 @@
 - Table rows, matrix cells and filters work with the keyboard; Escape closes the detail panel.
 - The page embeds its two fonts (SIL OFL 1.1, see `inventory/static/FONTS.txt`), so a report is
   still one file that loads nothing from the network.
+- Finding summaries reworded ("Broken with today's computers, replace immediately.").
+
+### Fixed
+- A missing shelf life or migration time is shown as a dash instead of "nully".
 
 ## 0.3.0 — 2026-12-05
 

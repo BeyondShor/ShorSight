@@ -497,13 +497,13 @@ A real organisation's crypto lives largely *outside* application code. ShorSight
 
 | Source | What it reads |
 |--------|---------------|
-| 🔏 **X.509 certificates** (`.pem`/`.crt`/`.cer`/`.der`) | public-key algorithm & size, signature algorithm, subject + validity — **EXPIRED** flagged |
-| ⚙️ **TLS/SSH configs** (`sshd_config`, nginx/Apache/HAProxy, `openssl.cnf`) | enabled protocol versions (TLS 1.0/SSLv3 flagged), cipher suites, KEX, MACs, curves |
-| 🔑 **Keystores** (`.p12`/`.pfx`, Java `.jks`/`.keystore`, `.key`) | key type & size and embedded certs — private-key material is never read |
-| 🌐 **Network captures** (`.pcap`/`.pcapng`) | TCP-reassembled handshakes: TLS suite+version, SSH banner+KEXINIT, QUIC, IKEv2, cleartext ports |
-| 📡 **Live endpoints** (`netscan`) | the crypto a deployed SSH/TLS service *actually offers* — protocol-version support, cipher/KEX/MAC/host-key algorithms, and the served certificate |
-| 🐳 **Container images** (`docker://…`) | what actually ships: installed crypto libraries with **exact** versions (apk/dpkg/rpm, `*.dist-info`, `node_modules`, JARs), baked-in certificates and keys, and the shipped TLS/SSH configuration |
-| ✍️ **Manual entry / CBOM import** | declare what no scanner reaches (HSMs, mainframes, hardware), or import an existing CycloneDX CBOM |
+| **X.509 certificates** (`.pem`/`.crt`/`.cer`/`.der`) | public-key algorithm & size, signature algorithm, subject + validity — **EXPIRED** flagged |
+| **TLS/SSH configs** (`sshd_config`, nginx/Apache/HAProxy, `openssl.cnf`) | enabled protocol versions (TLS 1.0/SSLv3 flagged), cipher suites, KEX, MACs, curves |
+| **Keystores** (`.p12`/`.pfx`, Java `.jks`/`.keystore`, `.key`) | key type & size and embedded certs — private-key material is never read |
+| **Network captures** (`.pcap`/`.pcapng`) | TCP-reassembled handshakes: TLS suite+version, SSH banner+KEXINIT, QUIC, IKEv2, cleartext ports |
+| **Live endpoints** (`netscan`) | the crypto a deployed SSH/TLS service *actually offers* — protocol-version support, cipher/KEX/MAC/host-key algorithms, and the served certificate |
+| **Container images** (`docker://…`) | what actually ships: installed crypto libraries with **exact** versions (apk/dpkg/rpm, `*.dist-info`, `node_modules`, JARs), baked-in certificates and keys, and the shipped TLS/SSH configuration |
+| **Manual entry / CBOM import** | declare what no scanner reaches (HSMs, mainframes, hardware), or import an existing CycloneDX CBOM |
 
 ## Live endpoints (`netscan`) — the deployed reality
 
