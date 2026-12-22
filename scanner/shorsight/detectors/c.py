@@ -25,8 +25,6 @@ from ..model import AssetType, Finding, Location
 from . import params
 from .owner import LibraryOwner
 
-_RSA_SIZES = {512, 768, 1024, 1536, 2048, 3072, 4096, 7680, 8192, 15360, 16384}
-
 # libsodium `crypto_*` family (no `sodium_` prefix in C) -> algorithm (longest prefix wins)
 LIBSODIUM = sorted([
     ("crypto_aead_aes256gcm", "AES-256-GCM"),
@@ -73,7 +71,7 @@ class _CFamilyDetector:
 
     def scan(self, path: str, source: str) -> list[Finding]:
         try:
-            tree = self._parser.parse(source.encode("utf-8", "replace"))
+            tree = params.parse(self._parser, source)
         except (ValueError, RuntimeError):
             return []
         lines = source.splitlines()
@@ -184,7 +182,7 @@ class _CFamilyDetector:
                 # "diffie-hellman-group14-sha256", "ecdsa-sha2-nistp256"). Mine single tokens
                 # only (no spaces) so prose/log strings can't false-match.
                 val = n.text.decode("utf-8", "replace").strip('"')
-                if val and " " not in val and len(val) <= 48:
+                if val and " " not in val and len(val) <= 48 and not params.is_compared(n):
                     emit_name(val, n.start_point[0] + 1, "resolved")
         for text, line in self._extra_names(tree.root_node):
             emit_name(text, line, "name-only")
@@ -212,7 +210,7 @@ class _CFamilyDetector:
             if a.type == "number_literal":
                 m = re.match(r"(\d+)", a.text.decode())
                 bits = int(m.group(1)) if m else 0
-                if bits in _RSA_SIZES:
+                if bits in params.RSA_SIZES:
                     r = params.build_rsa(bits)
                     add(self.kb.by_canonical(r.canonical) or r, line, f"RSA-{bits}",
                         f"RSA-{bits} via {text[:32]}", level="literal")

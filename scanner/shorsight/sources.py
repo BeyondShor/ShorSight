@@ -13,7 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -36,8 +36,8 @@ _SKIP_DIRS = {
     ".next", ".nuxt", ".svelte-kit", ".turbo", ".angular", ".parcel-cache",
     "coverage", "playwright-report", "test-results", "storybook-static",
 }
-# directories that hold tests
-_TEST_DIRS = {"test", "tests", "__tests__", "__test__", "e2e"}
+# directories that hold tests or their data
+_TEST_DIRS = {"test", "tests", "__tests__", "__test__", "e2e", "testdata", "fixtures"}
 # split a name into word tokens (handles snake_case, kebab, camelCase, digits)
 _TOKENS = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+")
 
@@ -45,7 +45,7 @@ _TOKENS = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+")
 def is_test_file(name: str) -> bool:
     """True for test files: ``*.test.*`` / ``*.spec.*`` or a ``test``/``tests`` token."""
     low = name.lower()
-    if ".test." in low or ".spec." in low:
+    if ".test." in low or ".spec." in low or low.endswith("_spec.rb"):
         return True
     stem = name.rsplit(".", 1)[0] if "." in name else name
     return any(t.lower() in ("test", "tests") for t in _TOKENS.findall(stem))
@@ -178,14 +178,13 @@ def resolve_target(target: str) -> Target:
                   web_url=web, host=host, commit=commit, path_prefix=prefix)
 
 
-def iter_source_files(root: str, extensions: set[str],
-                      extra_names: set[str] | None = None) -> Iterator[tuple[str, str]]:
-    """Yield (relative_path, absolute_path) for files matching `extensions` (or whose
-    basename is in `extra_names`, for extensionless config files like `sshd_config`)."""
-    extra = {n.lower() for n in (extra_names or ())}
+def iter_source_files(root: str, extensions: set[str] = frozenset(),
+                      matches: Callable[[str], bool] | None = None) -> Iterator[tuple[str, str]]:
+    """Yield (relative_path, absolute_path) for files matching `extensions` or for whose
+    basename `matches` is true (config files such as `sshd_config` have no extension)."""
 
     def _match(fn: str) -> bool:
-        return os.path.splitext(fn)[1] in extensions or fn.lower() in extra
+        return os.path.splitext(fn)[1] in extensions or bool(matches and matches(fn))
 
     if os.path.isfile(root):
         if _match(os.path.basename(root)):
@@ -194,7 +193,8 @@ def iter_source_files(root: str, extensions: set[str],
 
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames
-                       if d not in _SKIP_DIRS and d.lower() not in _TEST_DIRS]
+                       if d not in _SKIP_DIRS and d.lower() not in _TEST_DIRS
+                       and not d.endswith("Test")]        # Gradle: commonTest, androidTest
         for fn in filenames:
             if _match(fn) and not is_test_file(fn):
                 abspath = os.path.join(dirpath, fn)

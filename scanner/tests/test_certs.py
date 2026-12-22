@@ -214,3 +214,26 @@ def test_non_cert_pem_is_ignored():
                             serialization.PrivateFormat.PKCS8,
                             serialization.NoEncryption())
     assert scan_certificate("key.pem", default_knowledge_base(), pem) == []
+
+
+def test_key_usage_decides_between_signing_and_encryption():
+    from shorsight.detectors.certs import cert_to_findings
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "t")])
+    now = datetime.datetime.now(datetime.timezone.utc)
+
+    def asset(encipher):
+        usage = x509.KeyUsage(True, False, encipher, False, False, False, False, False, False)
+        cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+                .public_key(key.public_key()).serial_number(1).not_valid_before(now)
+                .not_valid_after(now + datetime.timedelta(days=90)).add_extension(usage, True)
+                .sign(key, hashes.SHA256()))
+        cbom = build_cbom(cert_to_findings(cert, "c.pem", default_knowledge_base()), "t")
+        rsa_asset = next(a for a in inventory.crypto_assets(cbom) if a["name"] == "RSA")
+        assert inventory.certificates(cbom)[0]["subjectPublicKeyRef"] == rsa_asset["ref"]
+        return rsa_asset
+
+    # "sha256WithRSAEncryption" names a signature, it must not make the key an encryption key
+    assert asset(False)["role"] == "signature"
+    assert asset(True)["role"] == "confidentiality"

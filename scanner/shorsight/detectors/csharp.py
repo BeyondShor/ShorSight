@@ -21,14 +21,6 @@ from . import params
 from .owner import LibraryOwner
 
 LANG = "csharp"
-_RSA_SIZES = {512, 768, 1024, 1536, 2048, 3072, 4096, 7680, 8192, 15360, 16384}
-# JWA (RFC 7518) identifiers a JOSE/JWT library carries as strings (jose-jwt uses 'RS256').
-_JWA_TOKEN = {
-    "HS256": ("HMAC", "SHA-256"), "HS384": ("HMAC", "SHA-384"), "HS512": ("HMAC", "SHA-512"),
-    "RS256": ("RSA", "SHA-256"), "RS384": ("RSA", "SHA-384"), "RS512": ("RSA", "SHA-512"),
-    "PS256": ("RSA", "SHA-256"), "PS384": ("RSA", "SHA-384"), "PS512": ("RSA", "SHA-512"),
-    "ES256": ("ECDSA", "SHA-256"), "ES384": ("ECDSA", "SHA-384"), "ES512": ("ECDSA", "SHA-512"),
-}
 
 
 def _walk(node):
@@ -46,7 +38,7 @@ class CSharpDetector:
 
     def scan(self, path: str, source: str) -> list[Finding]:
         try:
-            tree = self._parser.parse(source.encode("utf-8", "replace"))
+            tree = params.parse(self._parser, source)
         except (ValueError, RuntimeError):
             return []
         lines = source.splitlines()
@@ -117,8 +109,8 @@ class CSharpDetector:
             s = spec.strip()
             if not s or " " in s or len(s) > 40:            # skip prose / free text
                 return
-            if s.upper() in _JWA_TOKEN:
-                for canon in _JWA_TOKEN[s.upper()]:
+            if s.upper() in params.JWA_TOKEN:
+                for canon in params.JWA_TOKEN[s.upper()]:
                     add(canon, line, spec, f"{canon} via JWA '{spec}'", level="resolved")
                 return
             emit_name(s, line, level)
@@ -161,6 +153,8 @@ class CSharpDetector:
                 if txt[:1].isupper() or cur in params._CURVES or low in params._CURVES:
                     emit_name(txt, n.start_point[0] + 1, "name-only")
             elif n.type in ("string_literal", "verbatim_string_literal", "raw_string_literal"):
+                if params.is_compared(n):
+                    continue
                 emit_spec(n.text.decode("utf-8", "replace").strip('"@'),
                           n.start_point[0] + 1, level="resolved")
             elif n.type == "object_creation_expression" or n.type == "invocation_expression":
@@ -182,7 +176,7 @@ class CSharpDetector:
             if a.type == "integer_literal":
                 m = re.match(r"(\d+)", a.text.decode())
                 bits = int(m.group(1)) if m else 0
-                if bits in _RSA_SIZES:
+                if bits in params.RSA_SIZES:
                     r = params.build_rsa(bits)
                     add(self.kb.by_canonical(r.canonical) or r, line, f"RSA-{bits}",
                         f"RSA-{bits} via {text[:32]}", level="literal")

@@ -155,8 +155,17 @@ def _token_algos(token: str, kb: KnowledgeBase) -> list[CryptoAlgorithm]:
 
 
 # metadata keys whose values are accumulated (rather than overwritten) when the same
-# asset is observed again in a capture: the negotiated suites and the owning protocol(s).
-_LIST_META = ("cipherSuites", "partOf")
+# asset is observed again in a capture: the negotiated suites, the owning protocol(s) and
+# what an RSA key was seen doing (one suite signs with it, another encrypts to it).
+_LIST_META = ("cipherSuites", "partOf", "functions")
+
+
+def suite_meta(algo, suite: str, parent: str | None) -> dict:
+    """Finding metadata for an algorithm taken from a cipher-suite or SSH name."""
+    meta: dict = {"partOf": [parent]} if parent else {}
+    if algo.name == "RSA" and params.rsa_use(suite.strip()):
+        meta["functions"] = params.rsa_use(suite.strip())
+    return meta
 
 
 def _norm_meta(meta) -> dict:
@@ -237,7 +246,8 @@ def _parse_tls(buf: bytes, kb: KnowledgeBase):
             parent = {"partOf": palgo.canonical} if palgo else None
             for role, algo in decompose_suite(cs, kb):
                 yield (algo, AssetType.ALGORITHM, name,
-                       f"TLS {role} '{algo.canonical}' from suite {name}", False, parent)
+                       f"TLS {role} '{algo.canonical}' from suite {name}", False,
+                       suite_meta(algo, name, palgo.canonical if palgo else None))
             # TLS 1.3 names the key exchange only in key_share — the post-quantum signal
             # (X25519MLKEM768 vs x25519) that the cipher suite does not carry
             group = _key_share_group(hs.data)
@@ -291,7 +301,8 @@ def _parse_ssh(buf: bytes, kb: KnowledgeBase):
         for tok in names.split(","):
             for algo in _token_algos(tok.strip(), kb):
                 yield (algo, AssetType.ALGORITHM, tok.strip(),
-                       f"SSH {role} '{algo.canonical}' ({tok.strip()})", False, {"partOf": "SSH"})
+                       f"SSH {role} '{algo.canonical}' ({tok.strip()})", False,
+                       suite_meta(algo, tok, "SSH"))
 
 
 _QUIC_VERSIONS = {0x00000001: "QUIC v1", 0x6b3343cf: "QUIC v2",

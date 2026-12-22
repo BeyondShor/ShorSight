@@ -161,7 +161,7 @@ def parse_ssh_audit_json(data: str | bytes, kb: KnowledgeBase,
                     location=_loc(ep, name),
                     evidence=f"SSH {role} '{algo.canonical}' ({name}) [{ep}]",
                     detector="ssh-audit", confidence=0.92, confidence_level="literal",
-                    metadata={"partOf": ["SSH"]}),
+                    metadata=pcap.suite_meta(algo, str(name), "SSH")),
                     (role, algo.canonical))
     return findings
 
@@ -224,7 +224,7 @@ def parse_nmap_ssh_xml(xml: str | bytes, kb: KnowledgeBase,
                         evidence=f"SSH host key '{algo.canonical}' ({ktype}{size}) "
                                  f"[{ep}] (nmap ssh-hostkey)",
                         detector="nmap-ssh", confidence=0.95, confidence_level="literal",
-                        metadata={"partOf": ["SSH"]}))
+                        metadata=pcap.suite_meta(algo, ktype, "SSH")))
     return findings
 
 

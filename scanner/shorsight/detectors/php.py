@@ -59,15 +59,6 @@ MCRYPT_CONST = {
     "MCRYPT_3DES": "3DES", "MCRYPT_TRIPLEDES": "3DES", "MCRYPT_DES": "DES",
     "MCRYPT_BLOWFISH": "Blowfish", "MCRYPT_ARCFOUR": "RC4", "MCRYPT_RC4": "RC4",
 }
-# JWA (RFC 7518) tokens a PHP JOSE library (firebase/php-jwt, lcobucci) carries as
-# strings in a $supported_algs map, reached via a variable -> decompose them.
-JWA_TOKEN = {
-    "HS256": ("HMAC", "SHA-256"), "HS384": ("HMAC", "SHA-384"), "HS512": ("HMAC", "SHA-512"),
-    "RS256": ("RSA", "SHA-256"), "RS384": ("RSA", "SHA-384"), "RS512": ("RSA", "SHA-512"),
-    "PS256": ("RSA", "SHA-256"), "PS384": ("RSA", "SHA-384"), "PS512": ("RSA", "SHA-512"),
-    "ES256": ("ECDSA", "SHA-256"), "ES384": ("ECDSA", "SHA-384"), "ES512": ("ECDSA", "SHA-512"),
-    "EdDSA": ("Ed25519", None),
-}
 
 
 def _walk(node):
@@ -90,7 +81,7 @@ class PhpDetector:
 
     def scan(self, path: str, source: str) -> list[Finding]:
         try:
-            tree = self._parser.parse(source.encode("utf-8", "replace"))
+            tree = params.parse(self._parser, source)
         except (ValueError, RuntimeError):
             return []
         lines = source.splitlines()
@@ -166,10 +157,9 @@ class PhpDetector:
                     continue
                 val = _str(node)
                 line = node.start_point[0] + 1
-                if val in JWA_TOKEN:
-                    for canon in JWA_TOKEN[val]:
-                        if canon:
-                            add(canon, line, val, f"{canon} via JWA '{val}'")
+                if val in params.JWA_TOKEN:
+                    for canon in params.JWA_TOKEN[val]:
+                        add(canon, line, val, f"{canon} via JWA '{val}'")
                 # only mine plausible algorithm tokens — an error message like
                 # 'OpenSSL unable to sign data' is prose, not a spec (and 'ssl' inside
                 # 'OpenSSL' would otherwise mis-match TLS).

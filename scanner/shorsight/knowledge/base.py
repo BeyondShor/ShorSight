@@ -28,6 +28,9 @@ def _norm_key(token: str) -> str:
     return _NON_ALNUM.sub("", token.lower())
 
 
+_MAX_NAME_PARTS = 16
+
+
 def _name_tokens(name: str) -> list:
     out = []
     for chunk in re.split(r"[^A-Za-z0-9]+", name):
@@ -205,7 +208,9 @@ class KnowledgeBase:
         out, seen, i = [], set(), 0
         while i < len(parts):
             canon, adv, joined = None, 1, ""
-            for k in range(i, len(parts)):
+            # no algorithm name has more parts; without the bound a megabyte-long string
+            # literal (generated code) takes quadratic time, in practice forever
+            for k in range(i, min(i + _MAX_NAME_PARTS, len(parts))):
                 joined += parts[k]
                 hit = self._alias_index.get(_norm_key(joined))
                 if hit:

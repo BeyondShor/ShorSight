@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from .assessment import installed
 from .assessment.manifests import extract_dependencies
+from .coverage import survey
 from .detectors import DETECTORS, EXTENSIONS
 from .images import is_image_ref
 from .knowledge.base import KnowledgeBase, default_knowledge_base
@@ -131,6 +132,7 @@ def scan_target(target: str, languages: set[str] | None = None,
         p.stage("indexing files…")
         code_files = list(iter_source_files(resolved.root, exts))
         artifact_files = _artifact_files(resolved.root, languages)
+        parsed: list[str] = []
         p.start("files", len(code_files) + len(artifact_files))
         for relpath, abspath in code_files:
             p.advance()
@@ -148,6 +150,9 @@ def scan_target(target: str, languages: set[str] | None = None,
             for f in detector.scan(relpath, source):
                 result.findings.append(f)
             result.files_scanned += 1
+            parsed.append(lang)
+        if languages is None:              # a restricted scan leaves things out on purpose
+            result.sources[0]["coverage"] = survey(resolved.root, parsed)
         _tag_source(result.findings, resolved.display_name, kind)
         # crypto beyond source code (certs / configs / keystores / manual) — one
         # walk dispatching by file type, each finding tagged with its own provenance kind.
@@ -193,7 +198,7 @@ def _artifact_files(root: str, languages) -> list[tuple[str, str]]:
     Split out of :func:`_scan_artifacts` so the caller can count them *before* parsing
     starts and give the progress bar a real denominator."""
     from .detectors.certs import CERT_EXTENSIONS
-    from .detectors.configs import CONFIG_EXTENSIONS, CONFIG_NAMES
+    from .detectors.configs import is_config_file
     from .detectors.keystores import KEYSTORE_EXTENSIONS
 
     want_certs, want_configs, want_keys, want_manual = _artifact_wants(languages)
@@ -202,14 +207,9 @@ def _artifact_files(root: str, languages) -> list[tuple[str, str]]:
         exts |= CERT_EXTENSIONS
     if want_keys:
         exts |= set(KEYSTORE_EXTENSIONS)
-    if want_configs:
-        exts |= set(CONFIG_EXTENSIONS)
     if want_manual:
         exts.add(".json")
-    if not exts:
-        return []
-    return list(iter_source_files(root, exts,
-                                 extra_names=CONFIG_NAMES if want_configs else None))
+    return list(iter_source_files(root, exts, is_config_file if want_configs else None))
 
 
 def _scan_artifacts(files, kb: KnowledgeBase, languages, progress=None):

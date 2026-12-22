@@ -27,7 +27,6 @@ from .owner import LibraryOwner
 
 _CALL_TYPES = {"call_expression", "method_invocation", "invocation_expression",
                "object_creation_expression", "macro_invocation"}
-_RSA_SIZES = {512, 768, 1024, 1536, 2048, 3072, 4096, 7680, 8192, 15360, 16384}
 _INIT_NAMES = ("initialize", "init", "generatekeypair", "keysize", "setkeysize")
 
 # language id -> (grammar module, string-literal node types)
@@ -64,7 +63,7 @@ class GenericDetector:
 
     def scan(self, path: str, source: str) -> list[Finding]:
         try:
-            tree = self._parser.parse(source.encode("utf-8", "replace"))
+            tree = params.parse(self._parser, source)
         except (ValueError, RuntimeError):
             return []
         lines = source.splitlines()
@@ -122,6 +121,8 @@ class GenericDetector:
             t = n.type
             if t in self.string_types:
                 val = n.text.decode("utf-8", "replace").strip(" \t\r\n\"'`<>")
+                if not params.is_spec(val) or params.is_compared(n):
+                    continue
                 for algo in self.kb.matches_in_name(val):
                     add(algo, n.start_point[0] + 1, "algo",
                         f"algorithm string '{val[:40]}'", val[:64])
@@ -157,7 +158,7 @@ class GenericDetector:
 
     def _handle_call_size(self, node, add, init_sizes):
         callee = node.text.decode("utf-8", "replace").split("(", 1)[0]
-        ints = [i for i in self._int_args(node) if i in _RSA_SIZES]
+        ints = [i for i in self._int_args(node) if i in params.RSA_SIZES]
         if not ints:
             return
         line = node.start_point[0] + 1

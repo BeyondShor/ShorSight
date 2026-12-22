@@ -117,7 +117,7 @@ as `shorsight-<version>-py3-none-any.whl`. Install that file the same way, point
 it:
 
 ```bash
-pipx install './shorsight-0.4.0-py3-none-any.whl[all]'
+pipx install './shorsight-0.5.0-py3-none-any.whl[all]'
 ```
 
 ### Installing without an internet connection
@@ -176,7 +176,7 @@ shorsight --help
 `--help` lists the available commands:
 
 ```
-scan, netscan, validate, export, merge, policy, compliance, risk, camm, govern, serve
+scan, netscan, validate, export, merge, diff, policy, compliance, risk, camm, govern, serve
 ```
 
 A quick end-to-end check — scan a folder, then validate what came out:

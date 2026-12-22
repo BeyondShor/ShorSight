@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.5.0 — 2026-12-23
+
+A deeper scanner and a risk analysis that explains its dates. No new dependencies.
+
+### Added
+- **Coverage report**: every scan states which files were parsed, which were only read as text and
+  which were not read (`crypto:coverage`; scan summary, web app, workbook).
+- **Twelve more languages read as text** (Kotlin, Scala, Groovy, Swift, Objective-C, Dart, Ruby,
+  Elixir, Perl, PowerShell, Visual Basic, SQL), always with the grade `name-only`.
+- **Settings** of Spring, Traefik, Kubernetes ingress, cert-manager, Terraform (keys, KMS, AWS TLS
+  policies), Postfix, IPsec, OpenVPN, WireGuard, Caddy and `java.security`, Apache's
+  `all -SSLv3` and OpenSSL grades such as `HIGH`.
+- **Commands** in shell scripts, Dockerfiles, Makefiles and CI files: `openssl`, `ssh-keygen`,
+  `keytool`, `gpg`, `curl` and the checksum tools.
+- **Constants**: key sizes and algorithm names behind a constant are resolved in Python, C/C++, Go,
+  Java, C#, JavaScript and Rust.
+- **`shorsight diff`** compares two CBOMs; `--fail-on-new` makes it a CI check.
+- Risk: tipping year, a late case for the CRQC year (`crqcYearLate`, 2040), certificate lifetime,
+  exposure (network before code) and progress by migration status.
+- `crypto:usage` records per source whether an RSA or EC key signs or encrypts, taken from
+  certificate key usage, cipher suites, SSH names and calls.
+
+### Changed
+- **The risk matrix is the one of BSI-Standard 200-3** (figure 3). Some cells were rated differently
+  before, so categories can change without a change in your system.
+- **One deadline**: the earlier of Mosca's date, which now takes the shelf life into account, and the
+  last year the policy recommends the algorithm. Risk and compliance no longer contradict each other.
+- A **CVE counts for the library**, which becomes a risk object of its own, and no longer for every
+  algorithm the library contains. VEX verdicts such as `not_affected` are respected.
+- `hybrid` and `not-applicable` lower the quantum risk; `pqc-only` is reported as a conflict while
+  the scan still finds the algorithm.
+- Folders named `testdata` and `fixtures`, Gradle test source sets and `*_spec.rb` count as tests.
+
+### Fixed
+- An RSA key that only signs was treated as an encryption key ("harvest now, decrypt later").
+- Sentences and comparisons in Go, Java, C, C++ and C# were reported as use.
+- `hashlib.md5(…, usedforsecurity=False)` was rated as a security risk.
+- Very long string literals, as in generated Go code, could keep a scan busy for minutes.
+- RSA key transport in suites such as `AES128-SHA`, whose name does not mention RSA, was missed.
+- Merging CBOMs lost the key use of the second one and changed the documents passed in.
+
 ## 0.4.0 — 2026-12-22
 
 A new web interface.

@@ -10,7 +10,7 @@
 
 - [Why](#why) · [What it does](#what-it-does) · [Install](#install)
 - [**Command-line usage**](#command-line-usage) — the full reference
-- [Detection](#detection): [source code](#source-code--nine-languages) ·
+- [Detection](#detection): [source code](#source-code) ·
   [beyond source code](#crypto-beyond-source-code) ·
   [live endpoints](#live-endpoints-netscan--the-deployed-reality) ·
   [container images](#container-images-docker--what-actually-ships)
@@ -28,8 +28,12 @@ NIST has finalised the first post-quantum standards (ML-KEM, ML-DSA, SLH-DSA) an
 - **Scans nine languages, semantically** — Python, JavaScript/TypeScript, Java, Go,
   PHP, Rust, C#, C and C++. Each has a dedicated detector that resolves imports, types
   and call arguments (not regex), so it tells *using* `AES-256-GCM` apart from merely
-  mentioning it, and reads real key sizes/curves from the code (`RSA-2048`, `EC-P384`).
-- **Goes beyond source code** — X.509 certificates, TLS/SSH configs, keystores, network
+  mentioning it, and reads real key sizes/curves from the code (`RSA-2048`, `EC-P384`),
+  also when they sit behind a constant. Twelve more languages (Kotlin, Swift, Ruby, Scala, …)
+  are read as text, with a lower confidence grade.
+- **Says what it could not read** — every scan lists the files it parsed, the ones it only read
+  as text and the ones it skipped, so an empty result is not mistaken for a clean one.
+- **Goes beyond source code** — X.509 certificates, server, cloud and VPN configs, scripts, keystores, network
   captures, live SSH/TLS endpoints, **container images** (installed crypto libraries with
   exact versions) and a manual / CBOM-import path.
 - **Scans mail, directory and database services too** — SMTP/Submission, IMAP, POP3, FTP, LDAP
@@ -88,8 +92,8 @@ shorsight <command> [targets/file] [options]
 | [`camm`](#shorsight-camm) | crypto-agility maturity — `--interview` walks the questionnaire |
 | [`enrich`](#shorsight-enrich) | stamp the governance answers into a CBOM |
 | [`govern`](#shorsight-govern) | all three governance analyses at once |
+| [`diff`](#shorsight-diff) | compare two CBOMs: what is gone, what is new, what got worse |
 | [`serve`](#shorsight-serve) | the local web app: load, scan and explore inventories in the browser |
-| [`serve`](#shorsight-serve) | launch the interactive web app |
 
 ## A five-minute tour
 
@@ -264,6 +268,17 @@ Combines several CBOM files into one inventory, de-duplicating assets while keep
 shorsight merge api.json web.json db.json -o inventory.json
 ```
 
+## `shorsight diff`
+
+Compares two CBOMs of the same system and answers the question a migration keeps asking: is it getting better? It lists removed, added and changed assets and new CVEs, and counts the places with broken and with quantum-vulnerable cryptography before and after.
+
+```bash
+shorsight diff cbom-june.json cbom-december.json
+shorsight diff main.json branch.json --fail-on-new     # exit code 1 if a new risk appeared
+```
+
+If the two CBOMs come from different ShorSight or knowledge-base versions or cover different sources, the output says so, because a change may then come from the scanner and not from your code. `--json` prints the result for further processing, `--config` applies a `governance.json`.
+
 ## `shorsight export`
 
 Writes a multi-sheet `.xlsx` workbook (Overview, Inventory, Libraries & Network, Compliance, Risk, Maturity) that opens in Excel or LibreOffice — written with the standard library, so there is no runtime dependency.
@@ -329,6 +344,15 @@ The Mosca quantum-risk analysis: which assets are a problem *today* (acute) and 
 ```bash
 shorsight risk cbom.json --config governance.json
 ```
+
+How it decides:
+
+- **Role.** RSA and the plain elliptic curves can sign or encrypt. What each source does with the key (certificate key usage, cipher suite, call) decides; without evidence, the stricter reading applies. Recorded traffic can be decrypted later, a signature cannot be forged retroactively, so only confidentiality counts the shelf life X.
+- **Three CRQC years.** Nobody knows the date, so one number is not enough: 2030 for signatures, 2035 for confidentiality and 2040 as the late case, all editable in `governance.json`. A finding that is too late even in the late case ranks highest. The **tipping year** (today + X + Y) says from which CRQC year on you would be in time.
+- **One deadline.** The earlier of Mosca's date (Z − X) and the last year the policy recommends the algorithm.
+- **Certificates.** A 90-day certificate disappears by renewal. A root certificate that is valid beyond the CRQC year has to be replaced.
+- **Libraries.** A CVE is a risk of the library that has to be updated, not of every algorithm in it.
+- **Status.** `hybrid` and `not-applicable` take the quantum risk off. `pqc-only` does not, as long as the scan still finds the algorithm.
 
 ### `--interview` — filling in what a scanner cannot know
 
@@ -455,7 +479,7 @@ Every command uses the same convention, so `shorsight … && next-step` behaves:
 | Code | Meaning |
 |---|---|
 | `0` | success — and, for the governance commands, a clean verdict |
-| `1` | the analysis ran and the answer is negative: invalid CBOM (`validate`), non-compliant (`compliance`), non-compliant or acute risk (`govern`), scan aborted at the authorization prompt (`netscan`) |
+| `1` | the analysis ran and the answer is negative: invalid CBOM (`validate`), non-compliant (`compliance`), non-compliant or acute risk (`govern`), new risk (`diff --fail-on-new`), scan aborted at the authorization prompt (`netscan`) |
 | `2` | the command could not run: bad argument, unreadable input, unwritable output, busy port |
 | `130` | interrupted with Ctrl-C |
 
@@ -485,9 +509,16 @@ shorsight govern cbom.json --config governance.json   # exit 1 fails the build
 
 # Detection
 
-## Source code — nine languages
+## Source code
 
-Each language has its own tree-sitter (or AST) detector that resolves the meaning of a symbol, then matches it against a data-driven **knowledge base** (`knowledge/data/algorithms.json`, `libraries.json`): a resolved crypto API or type, a normalised algorithm string, a JOSE/JWT token (`RS256` ⇒ RSA + SHA-256), a cipher-suite name, or a network sink. Raw spellings are normalised separator-insensitively, so `AES-256-GCM`, `aes256gcm` and `AES_256_GCM` collapse to one canonical asset that carries the assessment. Key sizes and curves are read from literals; when they aren't literal, the finding falls back to the generic algorithm and is marked accordingly. 
+Each language has its own tree-sitter (or AST) detector that resolves the meaning of a symbol, then matches it against a data-driven **knowledge base** (`knowledge/data/algorithms.json`, `libraries.json`): a resolved crypto API or type, a normalised algorithm string, a JOSE/JWT token (`RS256` ⇒ RSA + SHA-256), a cipher-suite name, or a network sink. Raw spellings are normalised separator-insensitively, so `AES-256-GCM`, `aes256gcm` and `AES_256_GCM` collapse to one canonical asset that carries the assessment. Key sizes, curves and algorithm names are read from literals and from constants that are assigned exactly once; when the value stays open, the finding falls back to the generic algorithm and is marked accordingly. Sentences ("RSA is not supported") and comparisons (`if (name == "MD5")`) are mentions, not uses, and are left out. A hash marked `usedforsecurity=False` stays in the inventory but counts as no risk.
+
+| How | Languages |
+|---|---|
+| parsed | Python, JavaScript/TypeScript, Java, Go, PHP, Rust, C#, C, C++ |
+| read as text (`name-only`) | Kotlin, Scala, Groovy, Swift, Objective-C, Dart, Ruby, Elixir, Perl, PowerShell, Visual Basic, SQL |
+
+Text languages are matched only where the file uses a crypto API, without comments. Everything else is listed as not read in the scan summary, the web app, the workbook and the CBOM (`crypto:coverage`).
 
 Every finding carries a **confidence grade** — `literal` (a value read straight from the code) > `resolved` (identified via an import/type/symbol) > `name-only` (a bare name matched) — and an asset shows the strongest grade across its occurrences, so heuristic hits can be filtered. **Test files are skipped** (`*.test.*`, `*.spec.*`, `test/` dirs …).
 
@@ -498,7 +529,10 @@ A real organisation's crypto lives largely *outside* application code. ShorSight
 | Source | What it reads |
 |--------|---------------|
 | **X.509 certificates** (`.pem`/`.crt`/`.cer`/`.der`) | public-key algorithm & size, signature algorithm, subject + validity — **EXPIRED** flagged |
-| **TLS/SSH configs** (`sshd_config`, nginx/Apache/HAProxy, `openssl.cnf`) | enabled protocol versions (TLS 1.0/SSLv3 flagged), cipher suites, KEX, MACs, curves |
+| **Server configs** (`sshd_config`, nginx, Apache, HAProxy, Caddy, Traefik, Postfix, `openssl.cnf`, `java.security`, Spring) | enabled protocol versions (TLS 1.0/SSLv3 flagged), cipher suites and OpenSSL grades such as `HIGH`, KEX, MACs, curves, JWT algorithms |
+| **Cloud and cluster** (Terraform, Kubernetes ingress, cert-manager) | key types and sizes, KMS key specs, AWS load-balancer TLS policies |
+| **VPN** (OpenVPN, strongSwan/IPsec, WireGuard) | ciphers, integrity, Diffie-Hellman groups; the fixed algorithms of WireGuard |
+| **Commands** in shell scripts, Dockerfiles, Makefiles and CI files | `openssl`, `ssh-keygen`, `keytool`, `gpg`, `curl`, `sha256sum` and relatives |
 | **Keystores** (`.p12`/`.pfx`, Java `.jks`/`.keystore`, `.key`) | key type & size and embedded certs — private-key material is never read |
 | **Network captures** (`.pcap`/`.pcapng`) | TCP-reassembled handshakes: TLS suite+version, SSH banner+KEXINIT, QUIC, IKEv2, cleartext ports |
 | **Live endpoints** (`netscan`) | the crypto a deployed SSH/TLS service *actually offers* — protocol-version support, cipher/KEX/MAC/host-key algorithms, and the served certificate |
@@ -593,7 +627,7 @@ An editable **`governance.json`** drives three deterministic analyses over the C
   (accepted risk with justification + expiry), and **SARIF 2.1.0** export so violations
   annotate the offending `file:line` in CI code scanning.
 - **Risk Management (Mosca + BSI 200-3)** — a **quantum exposure register** plus **two
-  qualitative risk matrices** (BSI-Standard-200-3-inspired categories *gering/mittel/hoch/sehr
+  qualitative risk matrices** (the risk matrix of BSI-Standard 200-3, categories *gering/mittel/hoch/sehr
   hoch*), split by threat regime: an **acute** matrix (classical severity today) and a **quantum**
   matrix (Mosca urgency, `X + Y > Z`). Each risk object is an *(algorithm × asset)* tuple. The
   shared **impact axis** is human-set per asset — four **security objectives** (confidentiality,

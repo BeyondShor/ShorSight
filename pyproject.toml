@@ -1,6 +1,6 @@
 [project]
 name = "shorsight"
-version = "0.4.0"
+version = "0.5.0"
 description = "Cryptography inventory & post-quantum readiness: scan code, certs, configs, keystores, container images and network captures into a CycloneDX CBOM, with compliance, risk and maturity governance."
 requires-python = ">=3.10"
 license = "Apache-2.0"

@@ -95,6 +95,25 @@ def _oid_algos(oid, kb: KnowledgeBase) -> tuple[list, str]:
     return ([hit[0]], hit[1]) if hit else ([], "")
 
 
+def _key_functions(cert) -> list[str]:
+    """What the certificate allows its key to do (Key Usage, RFC 5280 §4.2.1.3); empty when
+    it does not say, so nothing is guessed. A CA key without the extension signs."""
+    try:
+        usage = cert.extensions.get_extension_for_class(x509.KeyUsage).value
+        signs = (usage.digital_signature or usage.content_commitment
+                 or usage.key_cert_sign or usage.crl_sign)
+        return ((["encrypt", "decrypt"] if usage.key_encipherment or usage.data_encipherment
+                 else []) + (["keyderive"] if usage.key_agreement else [])
+                + (["sign", "verify"] if signs else []))
+    except (x509.ExtensionNotFound, ValueError, x509.DuplicateExtension):
+        pass
+    try:
+        ca = cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+    except (x509.ExtensionNotFound, ValueError, x509.DuplicateExtension):
+        ca = False
+    return ["sign", "verify"] if ca else []
+
+
 def cert_to_findings(cert, path: str, kb: KnowledgeBase) -> list[Finding]:
     """Findings for a single parsed x509.Certificate (shared with the keystore parser)."""
     try:
@@ -136,6 +155,8 @@ def cert_to_findings(cert, path: str, kb: KnowledgeBase) -> list[Finding]:
     algos = [a for a in key_algos + sig_algos if a is not None]
     if any(a.canonical.startswith("RSA-") for a in algos):   # drop generic RSA when sized
         algos = [a for a in algos if a.canonical != "RSA"]
+    key_use = _key_functions(cert)
+    key_names = {a.canonical for a in key_algos if a is not None}
     findings: list[Finding] = []
     seen: set = set()
     for algo in algos:
@@ -146,7 +167,8 @@ def cert_to_findings(cert, path: str, kb: KnowledgeBase) -> list[Finding]:
             raw=algo.canonical, asset_type=AssetType.ALGORITHM, algorithm=algo,
             location=Location(file=path, line=0, symbol=subject[:80], snippet=summary),
             evidence=summary, detector="x509-cert",
-            confidence=0.95, confidence_level="literal"))
+            confidence=0.95, confidence_level="literal",
+            metadata={"functions": key_use} if algo.canonical in key_names and key_use else {}))
 
     # the certificate itself, as its own inventory entry (CycloneDX assetType=certificate).
     # It references the public-key + signature algorithms it certifies (bom-refs the CBOM
@@ -159,7 +181,7 @@ def cert_to_findings(cert, path: str, kb: KnowledgeBase) -> list[Finding]:
         serial = format(cert.serial_number, "x")
     except ValueError:
         serial = ""
-    key_canon = key_algos[0].canonical if key_algos else ""
+    key_canon = key_algos[-1].canonical if key_algos else ""     # EC: the curve, not "ECDSA"
     sig_canon = next((a.canonical for a in sig_algos if a is not None), "")
     findings.append(Finding(
         raw=subject[:80] or "X.509 certificate", asset_type=AssetType.CERTIFICATE,

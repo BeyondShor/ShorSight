@@ -10,6 +10,7 @@ from collections import Counter
 from . import __version__
 from .assessment import assess
 from .cbom import build_cbom
+from .coverage import describe
 from .governance.interview import SECTIONS as INTERVIEW_SECTIONS
 from .progress import Progress
 from .scanner import scan_targets
@@ -75,6 +76,10 @@ def _summary(findings, assessment=None, scanned_sources=None) -> str:
     if sources:
         lines.append(f"sources             : {len(sources)} "
                      + ", ".join(f"{src} ({k})" for src, k in sorted(sources.items())))
+    covered = [s["coverage"] for s in scanned_sources or [] if s.get("coverage")]
+    lines += describe(covered)
+    if any(c["skipped"] for c in covered):
+        lines.append("  -> files listed as NOT read may contain cryptography that is missing here")
     lines.append(f"distinct algorithms : {len(algorithms)}")
     lines.append(f"  quantum-safe      : {quantum.get('safe', 0)}")
     lines.append(f"  quantum-unsafe    : {quantum.get('unsafe', 0)}")
@@ -486,22 +491,55 @@ def cmd_risk(args: argparse.Namespace) -> int:
         report = risk_interview(cbom, cfg, only=args.only)
         return _save_interview(args, cbom, cfg, report)
     res = run(cbom, _load_governance(args.config)).risk
-    p, b = res["params"], res["buckets"]
-    print(f"=== Risk (Mosca) — CRQC {p['crqcYear']} ({p['yearsUntilCrqc']}y away), "
-          f"migration {p['migrationYears']}y ===")
-    print(f"acute={b['acute']}  quantum={b['quantum']}  none={b['none']}")
+    p, b, done = res["params"], res["buckets"], res["progress"]
+    print(f"=== Risk (Mosca) — CRQC {p['crqcYear']} (signatures {p['crqcYearSignatures']}, "
+          f"late case {p['crqcYearLate']}), migration {p['migrationYears']}y ===")
+    print(f"acute={b['acute']}  quantum={b['quantum']}  none={b['none']}"
+          + (f"  (of the quantum risks, {done['mitigated']} mitigated)" if done["mitigated"] else ""))
     for i in res["items"]:
         if i["category"] == "none":
             continue
         flag = "ACUTE" if i["category"] == "acute" else ("QUANTUM!" if i["urgent"] else "quantum")
-        print(f"  [{flag}] {i['component']}: {i['summary']}")
+        wire = " (network)" if i["exposure"] == "network" else ""
+        print(f"  [{flag}] {i['component']}{wire}: {i['summary']}")
+        if i["cves"]:
+            print("        " + ", ".join(f"{c['id']} ({c['severity']})" for c in i["cves"]))
         if i.get("mosca"):
             print(f"        {i['mosca']}")
+        if i["category"] == "quantum" and i["deadlineYear"]:
+            when = "now" if i["overdue"] else f"by {i['deadlineYear']}"
+            policy = f", the policy recommends it until {i['policyUntil']}" if i["policyUntil"] else ""
+            print(f"        Finish {when}{policy}.")
     for u in res["unknowns"]:
         print(f"  [quantum] (unknown) {u['label']}: {u['summary']}")
         if u.get("mosca"):
             print(f"        {u['mosca']}")
     return 0
+
+
+def cmd_diff(args: argparse.Namespace) -> int:
+    from .governance.diff import compare
+    res = compare(_read_cbom(args.old), _read_cbom(args.new), _load_governance(args.config))
+    if args.json:
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        for note in res["notes"]:
+            print(f"note: {note}")
+        for key, label in (("brokenPlaces", "places with broken or weak crypto"),
+                           ("quantumPlaces", "places with quantum-vulnerable crypto"),
+                           ("cves", "open library CVEs")):
+            a, b = res["before"][key], res["after"][key]
+            print(f"{label:<38}: {a} -> {b}" + (f" ({b - a:+d})" if a != b else ""))
+        for e in res["entries"]:
+            sign = {"added": "+", "removed": "-"}.get(e["change"], "~")
+            moved = f"{e['from']} -> {e['to']}, " if e["change"] == "changed" and e["from"] != e["to"] else ""
+            detail = (", ".join(e["newCves"]) if e["newCves"] else
+                      f"{e['placesBefore']} -> {e['placesAfter']} places")
+            print(f"  {sign} {e['component']} [{e['category']}] {moved}{detail}"
+                  + ("  <- new risk" if e["worse"] else ""))
+        if not res["entries"]:
+            print("no differences")
+    return 1 if args.fail_on_new and res["worse"] else 0
 
 
 def _print_camm(res) -> None:
@@ -703,6 +741,16 @@ def build_parser() -> argparse.ArgumentParser:
     rsk.add_argument("--write-cbom", metavar="FILE",
                      help="with --interview: also write a CBOM with the answers stamped in")
     rsk.set_defaults(func=cmd_risk)
+
+    dif = sub.add_parser("diff", help="compare two CBOMs: what is new, what is gone, what got worse")
+    dif.add_argument("old", help="the earlier CBOM JSON file")
+    dif.add_argument("new", help="the later CBOM JSON file")
+    dif.add_argument("--config", help="governance.json to rate both with")
+    dif.add_argument("--json", action="store_true", help="print the comparison as JSON")
+    dif.add_argument("--fail-on-new", action="store_true",
+                     help="exit with 1 if broken or quantum-vulnerable cryptography or a "
+                          "library CVE was added (for CI)")
+    dif.set_defaults(func=cmd_diff)
 
     cam = sub.add_parser("camm", help="CAMM crypto-agility maturity assessment "
                                       "(add --interview to answer the questionnaire)")

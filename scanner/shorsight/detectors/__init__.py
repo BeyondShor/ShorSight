@@ -4,6 +4,7 @@ To add a language (e.g. JavaScript in M3), implement a class with the same
 `scan(path, source) -> list[Finding]` shape and register it here.
 """
 from .python_ast import PythonDetector
+from .text import TEXT_LANGUAGES, TextDetector
 
 # language id -> detector class
 DETECTORS = {
@@ -110,6 +111,15 @@ try:
 except ImportError:
     CppDetector = None
 
+# Everything else that carries crypto often enough: read as text, graded name-only.
+def _text(lang):
+    return lambda kb: TextDetector(lang, kb)
+
+
+for _lang, (_exts, _) in TEXT_LANGUAGES.items():
+    DETECTORS[_lang] = _text(_lang)
+    EXTENSIONS.update({e: _lang for e in _exts})
+
 __all__ = [
     "DETECTORS",
     "EXTENSIONS",
@@ -123,4 +133,5 @@ __all__ = [
     "PhpDetector",
     "PythonDetector",
     "RustDetector",
+    "TextDetector",
 ]

@@ -14,7 +14,9 @@ from importlib import resources
 #     for signatures, whose forgery window opens exactly at CRQC arrival (no harvest-now
 #     grace), so the earliest credible date is the prudent planning horizon.
 # Source for the 2030 estimate: https://blog.cloudflare.com/post-quantum-roadmap/
-_DEFAULT_RISK = {"crqcYear": 2035, "crqcYearSignatures": 2030,
+#   * crqcYearLate (2040) — the late end of the range: the BSI considers a CRQC likely within
+#     15 years of 2025. An asset that fails even this date is overdue in every scenario.
+_DEFAULT_RISK = {"crqcYear": 2035, "crqcYearSignatures": 2030, "crqcYearLate": 2040,
                  "migrationYears": 3, "defaultShelfLifeYears": 10}
 
 # The four security objectives a human rates per asset on a 1–4 scale.

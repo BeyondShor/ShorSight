@@ -20,7 +20,6 @@ from . import params
 from .owner import LibraryOwner
 
 LANG = "rust"
-_RSA_SIZES = {512, 768, 1024, 1536, 2048, 3072, 4096, 7680, 8192, 15360, 16384}
 
 
 def _walk(node):
@@ -38,7 +37,7 @@ class RustDetector:
 
     def scan(self, path: str, source: str) -> list[Finding]:
         try:
-            tree = self._parser.parse(source.encode("utf-8", "replace"))
+            tree = params.parse(self._parser, source)
         except (ValueError, RuntimeError):
             return []
         lines = source.splitlines()
@@ -158,7 +157,7 @@ class RustDetector:
                 if a.type == "integer_literal":
                     m = re.match(r"(\d[\d_]*)", a.text.decode())   # 3072, 3_072, 3072usize
                     bits = int(m.group(1).replace("_", "")) if m else 0
-                    if bits in _RSA_SIZES:
+                    if bits in params.RSA_SIZES:
                         r = params.build_rsa(bits)
                         add(self.kb.by_canonical(r.canonical) or r, line, f"RSA-{bits}",
                             f"RSA-{bits} via {name}(...)", level="literal", hint=hint)

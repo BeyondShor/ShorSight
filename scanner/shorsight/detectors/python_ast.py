@@ -25,6 +25,7 @@ import warnings
 from ..knowledge.base import KnowledgeBase
 from ..model import AssetType, Finding, Location
 from . import params
+from .text import TextDetector
 
 LANG = "python"
 
@@ -72,9 +73,15 @@ class PythonDetector:
                 warnings.simplefilter("ignore", SyntaxWarning)
                 warnings.simplefilter("ignore", DeprecationWarning)
                 tree = ast.parse(source)
-        except (SyntaxError, ValueError):
-            return []  # skip files we cannot parse (e.g. Py2 syntax, NUL bytes)
+        except (SyntaxError, ValueError):       # e.g. Python 2: read it as plain text instead
+            return TextDetector(LANG, self.kb).scan(path, source)
 
+        tree = params.inline_names(tree)
+        # hashlib.md5(…, usedforsecurity=False): the code states that nothing depends on it
+        harmless = {id(part) for call in ast.walk(tree) if isinstance(call, ast.Call)
+                    and any(kw.arg == "usedforsecurity" and isinstance(kw.value, ast.Constant)
+                            and kw.value.value is False for kw in call.keywords)
+                    for part in (call, call.func)}
         lines = source.splitlines()
         imports = self._build_import_table(tree)
         import_targets = set(imports.values())
@@ -118,6 +125,7 @@ class PythonDetector:
                         location=Location(file=path, line=node.lineno,
                                           symbol=resolved, snippet=snippet(node.lineno)),
                         evidence=f"use of {resolved}",
+                        metadata={"nonSecurity": True} if id(node) in harmless else {},
                         is_sink=self.kb.is_sink_symbol(LANG, resolved),
                         detector="python-ast",
                         confidence=0.95,
@@ -203,6 +211,7 @@ class PythonDetector:
                                 location=Location(file=path, line=node.lineno,
                                                   symbol=resolved, snippet=snippet(node.lineno)),
                                 evidence=f"algorithm string '{s}' in {resolved}(...)",
+                                metadata={"nonSecurity": True} if id(node) in harmless else {},
                                 detector="python-ast",
                                 confidence=0.85,
                                 # algorithm pinned by a source string literal

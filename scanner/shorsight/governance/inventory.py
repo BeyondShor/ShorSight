@@ -6,6 +6,7 @@ to know the CycloneDX shape.
 """
 from __future__ import annotations
 
+import json
 import re
 
 _SOURCE_RE = re.compile(r"^(.*)\s+\(([^)]+)\)\s*$")
@@ -39,16 +40,92 @@ def _base_name(canonical: str) -> str:
     return re.split(r"-\d", canonical, 1)[0]
 
 
-def crypto_assets(cbom: dict) -> list[dict]:
-    """Normalized algorithm/protocol assets from the CBOM."""
-    # CVEs per affected library bom-ref (id + severity), so assets can list + link them
-    vulns_by_ref: dict[str, list[dict]] = {}
+_SIGN_ONLY = {"sign", "verify"}
+# VEX verdicts that say "this CVE does not concern us": such an entry is no risk
+_NOT_AFFECTED = {"not_affected", "false_positive", "resolved", "resolved_with_pedigree"}
+
+
+def role_of(name: str, primitive: str, functions) -> str:
+    """What the asset protects: ``signature``, ``integrity`` or ``confidentiality``.
+
+    RSA and the plain EC curves serve both signing and encryption / key exchange, so there
+    the observed functions decide. Without evidence they count as confidentiality, the
+    stricter reading: recorded traffic can be decrypted later, a signature cannot be
+    forged retroactively."""
+    used = set(functions or []) - {"keygen"}
+    if name in ("RSA", "EC") and used:
+        return "signature" if used <= _SIGN_ONLY else "confidentiality"
+    if primitive == "signature":
+        return "signature"
+    return "integrity" if primitive in ("hash", "mac") else "confidentiality"
+
+
+def _json_props(props: dict, name: str) -> list[dict]:
+    """Every parseable JSON object stored under a repeated property."""
+    out = []
+    for value in props.get(name, []):
+        try:
+            obj = json.loads(value)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(obj, dict):
+            out.append(obj)
+    return out
+
+
+def _vulnerabilities(cbom: dict) -> dict[str, list[dict]]:
+    """CVEs per affected bom-ref (id, severity, whether the version is confirmed)."""
+    by_ref: dict[str, list[dict]] = {}
     for v in cbom.get("vulnerabilities", []) or []:
+        state = (v.get("analysis") or {}).get("state", "")
+        if state in _NOT_AFFECTED:
+            continue
         sev = ((v.get("ratings") or [{}])[0]).get("severity", "unknown")
         for a in v.get("affects", []) or []:
-            ref = a.get("ref")
-            if ref:
-                vulns_by_ref.setdefault(ref, []).append({"id": v.get("id", ""), "severity": sev})
+            if a.get("ref"):
+                by_ref.setdefault(a["ref"], []).append(
+                    {"id": v.get("id", ""), "severity": sev, "confirmed": state != "in_triage"})
+    return by_ref
+
+
+def vulnerable_libraries(cbom: dict) -> list[dict]:
+    """Libraries with an open CVE: the thing to patch, apart from the algorithms in them."""
+    names, found_in, provides, versions = {}, {}, {}, {}
+    for c in cbom.get("components", []) or []:
+        _, multi = _props(c)
+        if c.get("type") == "library":
+            ref = c.get("bom-ref", "")
+            names[ref], versions[ref] = c.get("name", ""), c.get("version", "")
+            found_in.setdefault(ref, set()).update(multi.get("crypto:source", []))
+            continue
+        for lib in multi.get("crypto:library", []):
+            ref = f"lib/{_slug(lib)}"
+            names.setdefault(ref, lib)
+            provides.setdefault(ref, set()).add(c.get("name", ""))
+            found_in.setdefault(ref, set()).update(multi.get("crypto:source", []))
+    known = [s["label"] for s in sources(cbom)]
+    out = []
+    for ref, cves in sorted(_vulnerabilities(cbom).items()):
+        worst = "unknown"
+        for v in cves:
+            worst = _worst(worst, v["severity"])
+        out.append({"ref": ref, "name": names.get(ref) or ref, "version": versions.get(ref, ""),
+                    "cves": cves, "severity": worst,
+                    "confirmed": any(v["confirmed"] for v in cves),
+                    # a library without a recorded source belongs to the only one there is
+                    "sources": sorted(found_in.get(ref) or (known if len(known) == 1 else [])),
+                    "algorithms": sorted(provides.get(ref, ()))})
+    return out
+
+
+def coverage(cbom: dict) -> list[dict]:
+    """What each scan read and what it could not read (``crypto:coverage``)."""
+    return _json_props(_props(cbom.get("metadata", {}) or {})[1], "crypto:coverage")
+
+
+def crypto_assets(cbom: dict) -> list[dict]:
+    """Normalized algorithm/protocol assets from the CBOM."""
+    vulns_by_ref = _vulnerabilities(cbom)      # so assets can list + link them
 
     out = []
     for c in cbom.get("components", []) or []:
@@ -73,14 +150,32 @@ def crypto_assets(cbom: dict) -> list[dict]:
             for vu in vulns_by_ref.get(f"lib/{_slug(lib)}", []):
                 cves.append({"id": vu["id"], "severity": vu["severity"], "library": lib})
                 cve_sev = _worst(cve_sev, vu["severity"])
+        name = single.get("crypto:name") or _base_name(c.get("name", ""))
+        primitive = ap.get("primitive", "")
+        functions = set(ap.get("cryptoFunctions") or [])
+        usage: dict[str, set] = {}
+        for u in _json_props(multi, "crypto:usage"):
+            if u.get("source"):
+                usage.setdefault(u["source"], set()).update(u.get("functions") or [])
+        functions.update(f for fs in usage.values() for f in fs)
+        # once the use is recorded per source, a source without a record is an unknown one
+        roles = {s: role_of(name, primitive, usage.get(s, ()) if usage else functions)
+                 for s in multi.get("crypto:source", [])}
+        every = set(roles.values()) or {role_of(name, primitive, functions)}
         out.append({
+            "ref": c.get("bom-ref", ""),
             "canonical": c.get("name", ""),
-            "name": single.get("crypto:name") or _base_name(c.get("name", "")),
+            "name": name,
+            # the role per source, and overall the strictest one found
+            "roles": roles,
+            "role": every.pop() if len(every) == 1 else "confidentiality",
+            # every occurrence was declared as not security relevant (usedforsecurity=False)
+            "nonSecurity": single.get("crypto:nonSecurityUse") == "true",
             "assetType": cp.get("assetType", "algorithm"),
-            "primitive": ap.get("primitive", ""),
+            "primitive": primitive,
             "parameterSet": param_int,
             "parameterSetRaw": str(param) if param is not None else "",
-            "functions": list(ap.get("cryptoFunctions") or []),
+            "functions": sorted(functions),
             "hybridComponents": [x for x in single.get("crypto:hybridComponents", "").split(",") if x],
             "mode": ap.get("mode", ""),
             "family": single.get("crypto:family", ""),

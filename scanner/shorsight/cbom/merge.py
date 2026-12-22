@@ -6,8 +6,11 @@ sources. Used by `shorsight merge`; the web UI has an equivalent in JS.
 """
 from __future__ import annotations
 
+import copy
 import uuid
 from datetime import datetime, timezone
+
+_NON_SECURITY = "crypto:nonSecurityUse"
 
 
 def _union_props(into: list, extra: list) -> None:
@@ -26,11 +29,30 @@ def _merge_component(dst: dict, src: dict) -> None:
             have.add((o.get("location"), o.get("line")))
             occ.append(o)
     dst.setdefault("properties", [])
-    _union_props(dst["properties"], src.get("properties", []))
+    # "not security relevant" only holds for the merged asset if it holds on both sides
+    if not all(any(p.get("name") == _NON_SECURITY for p in c.get("properties") or [])
+               for c in (dst, src)):
+        for c in (dst, src):
+            c["properties"] = [p for p in c.get("properties") or [] if p.get("name") != _NON_SECURITY]
+    _union_props(dst["properties"], src["properties"])
+    _merge_algorithm((dst.get("cryptoProperties") or {}).get("algorithmProperties"),
+                     (src.get("cryptoProperties") or {}).get("algorithmProperties"))
     if not dst.get("version") and src.get("version"):
         dst["version"] = src["version"]
     if not dst.get("purl") and src.get("purl"):
         dst["purl"] = src["purl"]
+
+
+def _merge_algorithm(dst: dict | None, src: dict | None) -> None:
+    """RSA may sign in one source and encrypt in the other: keep both functions, and call
+    it a signature primitive only when both sides do."""
+    if not dst or not src:
+        return
+    functions = {*dst.get("cryptoFunctions", []), *src.get("cryptoFunctions", [])}
+    if functions:
+        dst["cryptoFunctions"] = sorted(functions - {"unknown"}) or ["unknown"]
+    if dst.get("primitive") == "signature" and src.get("primitive"):
+        dst["primitive"] = src["primitive"]
 
 
 MERGED_ROOT = "target/inventory"
@@ -88,18 +110,21 @@ def merge_cboms(cboms: list[dict]) -> dict:
     meta_props: list = []
     graphs: list[list] = []
 
-    for cbom in cboms:
+    for cbom in copy.deepcopy(cboms):            # the inputs stay as they are
         for comp in cbom.get("components", []):
             ref = comp.get("bom-ref") or comp.get("name")
             if ref in components:
                 _merge_component(components[ref], comp)
             else:
-                components[ref] = dict(comp)
+                components[ref] = comp
         for v in cbom.get("vulnerabilities", []):
             existing = vulns.get(v["id"])
             if existing is None:
-                vulns[v["id"]] = dict(v)
+                vulns[v["id"]] = v
             else:
+                # a "not affected" verdict from one side must not hide the other side's CVE
+                if existing.get("analysis") != v.get("analysis"):
+                    existing.pop("analysis", None)
                 refs = {a.get("ref") for a in existing.get("affects", [])}
                 for a in v.get("affects", []):
                     if a.get("ref") not in refs:

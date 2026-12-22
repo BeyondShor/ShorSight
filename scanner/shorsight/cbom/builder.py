@@ -18,6 +18,7 @@ import re
 import uuid
 from datetime import datetime, timezone
 
+from ..governance.inventory import role_of
 from ..model import AssetType, Finding
 from .registry import algorithm_family, elliptic_curve
 
@@ -166,18 +167,24 @@ _FUNCTION_VERBS = [
 ]
 # when no explicit verb is found, the primitive implies a single unambiguous function
 _PRIMITIVE_DEFAULT = {"hash": "digest", "mac": "tag", "kdf": "keyderive"}
-# operations that only a signature scheme performs on a curve key
-_SIGNATURE_FUNCTIONS = {"sign", "verify"}
+# names that state the use without a verb: signature schemes (``sha256WithRSAEncryption`` is
+# one, despite its name) and RSA encryption paddings. "rsaEncryption" is only the key's OID.
+_SIGNATURE_NAME = re.compile(
+    r"\w*with_?rsa_?(?:encryption)?\b|\brsa(?:-sha2-\d+|ssa\w*|[_-]?pss\w*)|\bssh-rsa\b"
+    r"|\b[rp]s(?:256|384|512)\b")
+_ENCRYPTION_NAME = re.compile(r"\boaep|rsa[_-]?oaep|\brsaes|\brsa1_5\b|/pkcs1padding")
+_NO_VERB = re.compile(r"\brsaencryption\b|\b(?:un|as|de)?sign(?:ed|al|al\w+)?\s*int\b|\bassign\w*"
+                      r"|\bdesign\w*|\bsignal\w*")
 
 
-def _usage_primitive(algo, primitive: str, functions: list[str]) -> str:
-    """A neutral curve asset (EC-P256, EC-P384, …) names the curve, not the scheme, so
-    the KB files it under key agreement. When the source shows it signing or verifying and
-    nothing else (key generation aside), it is a signature curve, i.e. ECDSA over it."""
-    if algo.name != "EC" or primitive != "key-agree":
+def _usage_primitive(algo, primitive: str, usage: dict) -> str:
+    """RSA and the neutral curve assets (EC-P256, …) name a key type, not the scheme, so the
+    KB files them under encryption / key agreement. When every source shows the key signing
+    or verifying and nothing else, it is a signature key."""
+    if primitive == "signature" or algo.name not in ("RSA", "EC"):
         return primitive
-    used = set(functions) - {"keygen", "unknown"}
-    return "signature" if used and used <= _SIGNATURE_FUNCTIONS else primitive
+    roles = {role_of(algo.name, primitive, functions) for functions in usage.values()}
+    return "signature" if roles == {"signature"} else primitive
 
 
 def _infer_functions(blob: str, primitive: str) -> list[str]:
@@ -185,6 +192,12 @@ def _infer_functions(blob: str, primitive: str) -> list[str]:
     when the source doesn't make the operation clear (never guess sign vs. verify)."""
     text = blob.lower()
     found = []
+    if _ENCRYPTION_NAME.search(text):
+        found.append("encrypt")
+    text, signs = _SIGNATURE_NAME.subn(" ", text)
+    if signs:
+        found.append("sign")
+    text = _NO_VERB.sub(" ", text)
     for func, needles in _FUNCTION_VERBS:
         if any(n in text for n in needles) and func not in found:
             found.append(func)
@@ -311,7 +324,7 @@ def build_cbom(findings: list[Finding], target_name: str,
         kb_revision = default_knowledge_base().revision
     # ---- aggregate ----------------------------------------------------
     algos: dict[str, dict] = {}   # canonical -> aggregate
-    libraries: dict[str, set] = {}
+    libraries: dict[str, tuple] = {}  # name -> (files, sources)
     materials: dict[str, dict] = {}   # material type -> aggregate
     certs: dict[tuple, dict] = {}     # (serial, subject) -> aggregate
     sinks: list[dict] = []
@@ -346,11 +359,20 @@ def build_cbom(findings: list[Finding], target_name: str,
                 "sources": set(),
                 "is_sink": False,
                 "confidence": "name-only",   # max evidence grade across occurrences
-                "op_blob": [],               # symbols/evidence for cryptoFunctions inference
+                "op_blob": {},               # (source, file) -> symbols/evidence, to infer functions
+                "functions": {},             # (source, file) -> functions a detector knows
+                "non_security": True,        # until one occurrence is security relevant
                 "cipher_suites": set(),      # negotiated suites (protocol assets)
             })
-            agg["op_blob"].append(f"{f.location.symbol} {f.evidence} {f.raw}")
-            for cs in (f.metadata or {}).get("cipherSuites", []) or []:
+            meta = f.metadata or {}
+            where = (src, f.location.file)
+            if meta.get("functions"):
+                agg["functions"].setdefault(where, set()).update(meta["functions"])
+            else:
+                agg["op_blob"].setdefault(where, []).append(
+                    f"{f.location.symbol} {f.evidence} {f.raw}")
+            agg["non_security"] = agg["non_security"] and bool(meta.get("nonSecurity"))
+            for cs in meta.get("cipherSuites", []) or []:
                 agg["cipher_suites"].add(cs)
             # the protocol this algorithm was negotiated under -> a dependsOn edge later
             for parent in _part_of(f.metadata):
@@ -379,7 +401,10 @@ def build_cbom(findings: list[Finding], target_name: str,
                     occ["symbol"] = f.location.symbol
                 agg["occurrences"][key] = occ
         elif f.asset_type == AssetType.LIBRARY and f.library:
-            libraries.setdefault(f.library, set()).add(f.location.file)
+            files, lib_sources = libraries.setdefault(f.library, (set(), set()))
+            files.add(f.location.file)
+            if src:
+                lib_sources.add(src)
         elif f.is_sink:
             sinks.append({
                 "symbol": f.location.symbol or f.raw,
@@ -398,10 +423,19 @@ def build_cbom(findings: list[Finding], target_name: str,
         asset_type = "protocol" if agg["asset_type"] == AssetType.PROTOCOL else "algorithm"
 
         crypto_props: dict = {"assetType": asset_type}
+        usage: dict[str, list] = {}           # source -> functions observed there
         if asset_type == "algorithm":
             # operation(s) this asset performs — filled from the source when clear, else "unknown"
-            functions = _infer_functions(" ".join(agg["op_blob"]), primitive)
-            primitive = _usage_primitive(algo, primitive, functions)
+            # file by file: a file that does not show what the key is for stays "unknown", even
+            # if another one signs with it, so that a signature role is never just assumed
+            for where in sorted({*agg["op_blob"], *agg["functions"]}):
+                known = agg["functions"].get(where, set())
+                blob = " ".join(agg["op_blob"].get(where, []))
+                inferred = set(_infer_functions(blob, primitive) if blob else ())
+                seen = known | inferred - ({"unknown"} if known else set())
+                usage[where[0]] = sorted({*usage.get(where[0], []), *seen})
+            functions = sorted({x for fs in usage.values() for x in fs} - {"unknown"}) or ["unknown"]
+            primitive = _usage_primitive(algo, primitive, usage)
             algo_props = {"primitive": primitive}
             # CycloneDX 1.7 registry identifiers — emitted only when the canonical maps
             # exactly onto the published algorithm-family / elliptic-curve vocabularies.
@@ -447,6 +481,14 @@ def build_cbom(findings: list[Finding], target_name: str,
             props.append(_prop("crypto:library", lib))
         for src in sorted(agg["sources"]):
             props.append(_prop("crypto:source", src))
+        if algo.name in ("RSA", "EC"):
+            # signing or encryption? That can differ per source and decides the deadline
+            for src, functions in usage.items():
+                if src and functions != ["unknown"]:
+                    props.append(_prop("crypto:usage", json.dumps(
+                        {"source": src, "functions": functions}, ensure_ascii=False)))
+        if agg["non_security"]:
+            props.append(_prop("crypto:nonSecurityUse", "true"))
         if agg["is_sink"]:
             props.append(_prop("crypto:sink", "true"))
 
@@ -462,13 +504,15 @@ def build_cbom(findings: list[Finding], target_name: str,
 
     # ---- library components -------------------------------------------
     lib_meta = {la.library: la for la in getattr(assessment, "libraries", [])}
-    for lib, files in sorted(libraries.items()):
+    for lib, (files, lib_sources) in sorted(libraries.items()):
         comp = {
             "type": "library",
             "bom-ref": f"lib/{_slug(lib)}",
             "name": lib,
             "evidence": {"occurrences": [{"location": fp} for fp in sorted(files)]},
         }
+        if lib_sources:
+            comp["properties"] = [_prop("crypto:source", s) for s in sorted(lib_sources)]
         _apply_lib_meta(comp, lib_meta.get(lib))
         components.append(comp)
 
@@ -561,6 +605,10 @@ def build_cbom(findings: list[Finding], target_name: str,
                 "label": s["label"], "webUrl": s["web_url"], "host": s.get("host", "other"),
                 "commit": s.get("commit", ""), "pathPrefix": s.get("path_prefix", ""),
             }, ensure_ascii=False)))
+    for s in sources or []:             # what the scan could not read, so "nothing" is not "clean"
+        if s.get("coverage"):
+            metadata_props.append(_prop("crypto:coverage", json.dumps(
+                {"source": s["label"], **s["coverage"]}, ensure_ascii=False)))
     for s in sinks:
         # structured per-sink info (JSON in the property value, schema stays valid)
         metadata_props.append(_prop("crypto:sink", json.dumps({

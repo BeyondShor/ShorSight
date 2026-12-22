@@ -532,13 +532,21 @@ function parseCBOM(cbom){
   });
   algos.forEach(a=>a.sources.forEach(s=>{ if(!(s in sourceKind)) sourceKind[s]='source'; }));
   const sources=Object.entries(sourceKind).map(([label,kind])=>({label,kind}));
+  // what each scan could not read (crypto:coverage), summed over all sources
+  const coverage={parsed:{},heuristic:{},skipped:{}};
+  ((cbom.metadata||{}).properties||[]).forEach(p=>{
+    if(p.name!=='crypto:coverage') return;
+    try{ const o=JSON.parse(p.value);
+      Object.keys(coverage).forEach(k=>Object.entries((o&&o[k])||{}).forEach(([n,c])=>{coverage[k][n]=(coverage[k][n]||0)+(+c||0);}));
+    }catch(e){}
+  });
   // provenance registry: source label -> {webUrl,host,commit,pathPrefix} for deep links
   const prov={};
   ((cbom.metadata||{}).properties||[]).forEach(p=>{
     if(p.name!=='crypto:provenance') return;
     try{ const o=JSON.parse(p.value); if(o&&o.label) prov[o.label]=o; }catch(e){}
   });
-  return {algos,libs,sinks,sources,prov,target:((cbom.metadata||{}).component||{}).name||'target',
+  return {algos,libs,sinks,sources,prov,coverage,target:((cbom.metadata||{}).component||{}).name||'target',
           tool:(((cbom.metadata||{}).tools||{}).components||[{}])[0]};
 }
 
@@ -571,14 +579,25 @@ function mergeCBOM(a,b){
     const occ=(ex.evidence=ex.evidence||{}).occurrences=ex.evidence.occurrences||[];
     const have=new Set(occ.map(o=>o.location+'|'+(o.line||'')));
     ((c.evidence||{}).occurrences||[]).forEach(o=>{const k=o.location+'|'+(o.line||''); if(!have.has(k)){have.add(k);occ.push(o);}});
+    // as in cbom/merge.py: "not security relevant" must hold on both sides, and RSA that
+    // signs here and encrypts there keeps both functions
+    const NS='crypto:nonSecurityUse', marked=x=>(x.properties||[]).some(p=>p.name===NS), keep=marked(ex)&&marked(c);
+    if(!keep) ex.properties=(ex.properties||[]).filter(p=>p.name!==NS);
+    const ea=(ex.cryptoProperties||{}).algorithmProperties, ca=(c.cryptoProperties||{}).algorithmProperties;
+    if(ea&&ca){
+      const fn=[...new Set([...(ea.cryptoFunctions||[]),...(ca.cryptoFunctions||[])])].sort(), known=fn.filter(f=>f!=='unknown');
+      if(fn.length) ea.cryptoFunctions=known.length?known:['unknown'];
+      if(ea.primitive==='signature'&&ca.primitive) ea.primitive=ca.primitive;
+    }
     ex.properties=ex.properties||[]; const ph=new Set(ex.properties.map(p=>p.name+'='+p.value));
-    (c.properties||[]).forEach(p=>{const k=p.name+'='+p.value; if(!ph.has(k)){ph.add(k);ex.properties.push(p);}});
+    (c.properties||[]).forEach(p=>{const k=p.name+'='+p.value; if(!ph.has(k)&&(keep||p.name!==NS)){ph.add(k);ex.properties.push(p);}});
     if(!ex.version&&c.version)ex.version=c.version;
     if(!ex.purl&&c.purl)ex.purl=c.purl;
   });
   out.vulnerabilities=out.vulnerabilities||[]; const vById={}; out.vulnerabilities.forEach(v=>vById[v.id]=v);
-  (b.vulnerabilities||[]).forEach(v=>{ if(!vById[v.id]){out.vulnerabilities.push(JSON.parse(JSON.stringify(v)));vById[v.id]=v;}
-    else { const refs=new Set((vById[v.id].affects||[]).map(a=>a.ref)); (v.affects||[]).forEach(a=>{if(!refs.has(a.ref))(vById[v.id].affects=vById[v.id].affects||[]).push(a);}); }});
+  (b.vulnerabilities||[]).forEach(v=>{ if(!vById[v.id]){out.vulnerabilities.push(vById[v.id]=JSON.parse(JSON.stringify(v)));}
+    else { if(JSON.stringify(vById[v.id].analysis)!==JSON.stringify(v.analysis)) delete vById[v.id].analysis;
+      const refs=new Set((vById[v.id].affects||[]).map(a=>a.ref)); (v.affects||[]).forEach(a=>{if(!refs.has(a.ref))(vById[v.id].affects=vById[v.id].affects||[]).push(a);}); }});
   const mp=(out.metadata=out.metadata||{}).properties=out.metadata.properties||[];
   const mph=new Set(mp.map(p=>p.name+'='+p.value));
   ((b.metadata||{}).properties||[]).forEach(p=>{const k=p.name+'='+p.value; if(!mph.has(k)){mph.add(k);mp.push(p);}});
@@ -658,7 +677,15 @@ function renderCards(M){
         + `<span class="muted">${esc(SRC_NAME[s.kind]||s.kind)}, ${srcCount[s.label]||0} assets</span></div>`).join('')
     : '<span class="muted">—</span>';
   $('#meta').innerHTML=`<b>${esc(M.target)}</b>`
-    + `<div style="margin-top:8px">${srcList}</div>`;
+    + `<div style="margin-top:8px">${srcList}</div>` + coverageHtml(M.coverage);
+}
+
+// What the scan could not read belongs next to the numbers: a gap is not a clean result.
+function coverageHtml(c){
+  const list=o=>Object.entries(o).sort((x,y)=>y[1]-x[1]).map(([n,k])=>`${esc(n)} ${esc(k)}`).join(', ');
+  const row=(label,o)=>Object.keys(o).length?`<div class="occ"><b>${label}</b> <span class="muted">${list(o)}</span></div>`:'';
+  const h=row('Parsed files',c.parsed)+row('Read as text',c.heuristic)+row('Not read',c.skipped);
+  return h?`<div style="margin-top:8px">${h}</div>`:'';
 }
 
 function renderAlgos(M){
@@ -1018,7 +1045,7 @@ const GOV_FORMAT = `{
     "deprecations": { "3DES": 2029 },         // allowed until <year>
     "requireQuantumSafe": false
   },
-  "risk": { "crqcYear": 2035, "crqcYearSignatures": 2030, "migrationYears": 3, "defaultShelfLifeYears": 10 },
+  "risk": { "crqcYear": 2035, "crqcYearSignatures": 2030, "crqcYearLate": 2040, "migrationYears": 3, "defaultShelfLifeYears": 10 },
   "assets": { "<source-label>": { "shelfLifeYears": 15, "migrationYears": 3, "criticality": "high",
               "owner": "Team Alpha", "riskOwner": "CISO", "dataClassification": "restricted",
               // security objectives 1–4 + economic damage 1–4 (Risk-Management impact, human-set)
@@ -1194,11 +1221,12 @@ function renderRisk(){
   const ax=rm.axes||{};
   const sigYr=r.params.crqcYearSignatures;
   const CF='<a href="https://blog.cloudflare.com/post-quantum-roadmap/" target="_blank" rel="noopener">Cloudflare post-quantum roadmap</a>';
+  const late=r.params.crqcYearLate||2040;
   const TT={
-    acute:"Broken or weak with today's computers, or carrying a library CVE.<br>Act on these now, independently of any quantum concern. A serious (critical/high) CVE is acute even on a quantum-unsafe asset; a minor (medium/low) CVE is acute only when the asset is otherwise quantum-safe.",
-    quantum:"Secure today, but breakable by a future quantum computer (Shor).<br>The urgency follows Mosca's X+Y>Z rule. Confidentiality is judged against the assumed CRQC year "+r.params.crqcYear+" (an attacker can harvest now and decrypt later), and signatures against "+(sigYr||'~2030')+".",
+    acute:"Algorithms that are broken or weak with today's computers, and libraries with an open CVE.<br>Act on these now, independently of any quantum concern. A CVE is counted for the library only: patch it, the algorithms in it are rated separately.",
+    quantum:"Secure today, but breakable by a future quantum computer (Shor).<br>The urgency follows Mosca's X+Y>Z rule. Confidentiality is judged against the assumed CRQC year "+r.params.crqcYear+" (an attacker can harvest now and decrypt later), and signatures against "+sigYr+".",
     none:"Quantum-safe and classically secure today.<br>No action is needed.",
-    crqc:"The number of years until a cryptographically relevant quantum computer (CRQC) is assumed to exist.<br>Confidentiality uses the BSI estimate of about "+r.params.crqcYear+".<br>Signatures use the more aggressive Google and Cloudflare projection of about "+(sigYr||2030)+".<br>Source: "+CF+"."};
+    crqc:"The number of years until a cryptographically relevant quantum computer (CRQC) is assumed to exist. Nobody knows the date, so three are used.<br><b>"+sigYr+"</b>: signatures, after the Google and Cloudflare projection.<br><b>"+r.params.crqcYear+"</b>: confidentiality, the horizon of BSI TR-02102.<br><b>"+late+"</b>: the late case, after the BSI estimate of 15 years from 2025.<br>Source: "+CF+"."};
   const critBadge=c=>`<span class="badge ${c==='high'?'b-unsafe':(c==='medium'?'b-weak':'b-unknown')}">${esc(c)}</span>`;
   const dash='<span class="muted">—</span>';
 
@@ -1245,22 +1273,22 @@ function renderRisk(){
     +"assessment below. A signature uses integrity / authenticity / non-repudiation, encryption uses confidentiality; "
     +"the economic damage always applies. Until an asset is fully assessed the impact is <i>provisional</i> "
     +"(hatched cell), derived from its criticality.";
-  const cellExplain="<b>Cell = risk</b>: a BSI-200-3 lookup of impact × urgency, coloured low → medium → high → very high.";
+  const cellExplain="<b>Cell = risk</b>: the matrix of BSI-Standard 200-3 (figure 3), impact × urgency, coloured low → medium → high → very high.";
   const qTip="<b>How an object lands in this matrix.</b><br><br>"+impactExplain
     +"<br><br><b>Urgency axis (1–4)</b>: Mosca&rsquo;s <code>X + Y &gt; Z</code>: <b>X</b> = data shelf-life, "
     +"<b>Y</b> = migration time, <b>Z</b> = the assumed CRQC year (set in Governance). Bands: "
-    +"<b>4 overdue</b> (X+Y already past Z → harvest-now-decrypt-later, migrate now), <b>3 urgent</b> (≤2 y of head-room), "
-    +"<b>2 mid-term</b> (≤5 y), <b>1 watch</b> (more). Signatures ignore X (no retroactive forgery) and race the earlier "
+    +"<b>4 overdue</b> (X+Y is past even the late case), <b>3 urgent</b> (past Z, or ≤2 y of head-room), "
+    +"<b>2 mid-term</b> (≤5 y), <b>1 watch</b> (more, or already mitigated). A certificate that outlives Z is at least urgent. Signatures ignore X (no retroactive forgery) and race the earlier "
     +"signature CRQC year.<br><br>"+cellExplain;
   const aTip="<b>How an object lands in this matrix.</b><br><br>"+impactExplain
-    +"<br><br><b>Urgency axis (1–4)</b>: classical exploitability <i>now</i>, the worse of the algorithm&rsquo;s status "
-    +"(<b>broken → 4</b>, <b>weak → 3</b>) and its library CVE severity (<b>critical → 4</b>, <b>high → 3</b>, "
+    +"<br><br><b>Urgency axis (1–4)</b>: classical exploitability <i>now</i>: an algorithm&rsquo;s status "
+    +"(<b>broken → 4</b>, <b>weak → 3</b>) or a library&rsquo;s worst CVE (<b>critical → 4</b>, <b>high → 3</b>, "
     +"<b>medium → 2</b>, <b>low → 1</b>). Mosca&rsquo;s X/Y/Z play no role here.<br><br>"+cellExplain;
   h+=`<div class="mxrow">`
     +matrixHtml('Quantum risk matrix','horizon · Mosca','quantum',ax.urgencyQuantum,
         'Classically secure but quantum-unsafe/unknown. '+info(qTip))
     +matrixHtml('Acute risk matrix','today','acute',ax.urgencyAcute,
-        'Broken/weak today, or a library CVE. '+info(aTip))
+        'Algorithms broken or weak today, and libraries with a CVE. '+info(aTip))
     +`</div>`;
 
   // --- per-asset impact assessment (security objectives + economic damage) ---
@@ -1324,26 +1352,35 @@ function renderRisk(){
         <td>${editable?`<select data-treat-a="${esc(t.asset)}" data-treat-c="${esc(t.component)}">${opts}</select>${barred?'<br><span class="muted" style="font-size:15px">transfer/accept barred</span>':''}`:(t.treatment?TREAT_LABEL[t.treatment]:dash)}</td>
         <td>${editable?`<input data-tn-a="${esc(t.asset)}" data-tn-c="${esc(t.component)}" value="${esc(t.treatmentNote||'')}" placeholder="how you will address it">`:linkify(t.treatmentNote||'—')}</td>
         <td>${editable?`<input data-db-a="${esc(t.asset)}" data-db-c="${esc(t.component)}" value="${esc(t.decidedBy||'')}" placeholder="risk owner">`:esc(t.decidedBy||'—')}</td>
-        <td class="word">${editable?`<select data-mig="${esc(t.component)}">${migOpts}</select>`:esc(t.migrationStatus||'not-started')}</td>
-        <td>${editable?`<select data-vendor="${esc(t.component)}"><option value="no" ${vd==='no'?'selected':''}>no</option><option value="yes" ${vd==='yes'?'selected':''}>yes</option></select>`:`${t.vendorDependency?'yes':'no'}`}</td></tr>`;});
+        <td class="word">${t.role==='library'?dash:editable?`<select data-mig="${esc(t.component)}">${migOpts}</select>`:esc(t.migrationStatus||'not-started')}</td>
+        <td>${t.role==='library'?dash:editable?`<select data-vendor="${esc(t.component)}"><option value="no" ${vd==='no'?'selected':''}>no</option><option value="yes" ${vd==='yes'?'selected':''}>yes</option></select>`:`${t.vendorDependency?'yes':'no'}`}</td></tr>`;});
     h+=`</tbody></table></div></div>`;
   }
 
   // --- kept: Mosca findings + quantum exposure register (read-only summaries) ---
-  const migTip="Manual MV-CBOM migration status: not-started / planned / in-progress / hybrid / pqc-only / not-applicable.<br>The deadline is the year migration must be complete, implied by the Mosca analysis.";
+  const migTip="Manual MV-CBOM migration status: not-started / planned / in-progress / hybrid / pqc-only / not-applicable.<br>Hybrid and not-applicable take the quantum risk off; pqc-only does not while the scan still finds the algorithm.<br>The deadline is the earlier of Mosca's date (Z − X) and the last year your policy recommends the algorithm.";
   const migBadge=(s)=>{const cls=s==='pqc-only'||s==='not-applicable'?'b-safe':(s==='in-progress'||s==='hybrid'||s==='planned'?'b-weak':'b-unknown');return `<span class="badge ${cls}">${esc(s||'not-started')}</span>`;};
-  const migCell=i=>`${migBadge(i.migrationStatus)}${i.vendorDependency?'<br><span class="muted">depends on vendor</span>':''}${i.deadlineYear?`<br><span class="muted">by ${i.deadlineYear}</span>`:''}`;
+  const migCell=i=>{
+    if(i.kind==='library') return '<span class="muted">update now</span>';
+    const due=i.category==='quantum'&&i.overdue?'finish now':(i.deadlineYear?`by ${i.deadlineYear}`:'');
+    return `${i.statusConflict?'<span class="badge b-unsafe">pqc-only, still found</span>':migBadge(i.migrationStatus)}`
+      +(i.vendorDependency?'<br><span class="muted">depends on vendor</span>':'')
+      +(due?`<br><span class="muted">${due}</span>`:'')
+      +(i.policyUntil?`<br><span class="muted">policy: until ${i.policyUntil}</span>`:'');};
   const reason=(s,m)=>`${linkify(s)}${m?`<br><span class="muted">${linkify(m)}</span>`:''}`;
   const refLinks=i=>{const seen={},parts=[];
     (i.cves||[]).forEach(c=>{if(c.id&&!seen[c.id]){seen[c.id]=1;parts.push(`<span class="badge sev-${cls(c.severity)}" title="${esc(c.severity)}, open advisory">${cveA(c.id)}</span>`);}});
     (i.cwes||[]).forEach(w=>parts.push(cweA(w)));
     return parts.length?`<div style="margin-top:6px">${parts.join(' ')}</div>`:'';};
   const riskTT="Each finding is sorted with Mosca's X+Y>Z rule.<br><b>acute</b>: broken/weak today or a library CVE.<br><b>quantum, urgent</b>: quantum-breakable and urgent.<br><b>quantum</b>: quantum-breakable, not yet urgent.";
-  h+=`<div class="panel"><h2>Findings by risk (Mosca)</h2><table><thead><tr><th>Asset</th><th>Risk ${info(riskTT)}</th><th>Reason</th><th>Migration ${info(migTip)}</th><th>Sources</th></tr></thead><tbody>`;
+  const pg=r.progress||{open:0,mitigated:0,conflicts:0};
+  const prog=pg.mitigated||pg.conflicts?`<p class="muted">Of ${pg.open+pg.mitigated} quantum risks, ${pg.mitigated} are mitigated${pg.conflicts?`; ${pg.conflicts} marked pqc-only are still found by the scan`:''}.</p>`:'';
+  h+=`<div class="panel"><h2>Findings by risk (Mosca)</h2>${prog}<table><thead><tr><th>Asset</th><th>Risk ${info(riskTT)}</th><th>Reason</th><th>Migration ${info(migTip)}</th><th>Sources</th></tr></thead><tbody>`;
   h+=r.items.filter(i=>i.category!=='none').map(i=>{
     const cls=i.category==='acute'?'b-unsafe':(i.urgent?'b-unsafe':'b-weak');
-    const lab=i.category==='acute'?'acute':(i.urgent?'quantum, urgent':'quantum');
-    return `<tr><td><b>${esc(i.component)}</b></td><td><span class="badge ${cls}">${lab}</span></td>
+    const lab=i.category==='acute'?'acute':(i.mitigated?'quantum, mitigated':(i.urgent?'quantum, urgent':'quantum'));
+    const use=i.kind==='library'?'library':(i.role==='signature'?'signature':(i.role==='integrity'?'integrity':'confidentiality'));
+    return `<tr><td><b>${esc(i.component)}</b><br><span class="muted">${use}${i.exposure==='network'?', network':''}</span></td><td><span class="badge ${cls}">${lab}</span></td>
       <td>${reason(i.summary,i.mosca)}${refLinks(i)}</td><td>${migCell(i)}</td><td class="muted">${esc((i.sources||[]).join(', ')||'-')}</td></tr>`;}).join('');
   h+=(r.unknowns||[]).map(u=>`<tr><td><b>${esc(u.label)}</b> <span class="muted">(unknown)</span></td>
      <td><span class="badge b-weak">quantum</span></td><td>${u.info?linkify(u.info)+'<br>':''}${reason(u.summary,u.mosca)}</td>
@@ -1502,7 +1539,8 @@ function renderGovernanceEditor(){
   // 2) Mosca horizon (Z) — org-wide policy parameter; X/Y & per-asset fields live in Risk Management
   h+=`<div class="panel"><h2>Mosca horizon (Z): the assumed CRQC year</h2><div class="formrow">
       <label>CRQC year, confidentiality (Z)<input type="number" id="g-z" value="${rk.crqcYear}" ${dis}></label>
-      <label>CRQC year, signatures (Z_sig)<input type="number" id="g-zsig" value="${rk.crqcYearSignatures}" ${dis}></label></div>
+      <label>CRQC year, signatures (Z_sig)<input type="number" id="g-zsig" value="${rk.crqcYearSignatures}" ${dis}></label>
+      <label>CRQC year, late case<input type="number" id="g-zlate" value="${rk.crqcYearLate||2040}" ${dis}></label></div>
       <p class="muted" style="margin-bottom:0">Z is the organisation-wide horizon (BSI TR-02102 horizon ~2035 for confidentiality; ~2030 for signatures, Cloudflare's reading of Google's 2029 migration target).
       The per-asset shelf-life (X), migration time (Y), security objectives, economic damage, migration status and risk treatment are set in the <b>Risk&nbsp;Management</b> tab.</p></div>`;
   // 4) unknowns
@@ -1523,7 +1561,7 @@ function renderGovernanceEditor(){
 function wireGovernance(){
   GOV.risk=GOV.risk||{}; GOV.policy=GOV.policy||{}; GOV.assets=GOV.assets||{}; GOV.unknowns=GOV.unknowns||[];
   const onNum=(id,key)=>{const e=$('#'+id); if(e)e.onchange=()=>{GOV.risk[key]=parseInt(e.value)||0; refreshGovernance();};};
-  onNum('g-z','crqcYear'); onNum('g-zsig','crqcYearSignatures');
+  onNum('g-z','crqcYear'); onNum('g-zsig','crqcYearSignatures'); onNum('g-zlate','crqcYearLate');
   const ua=$('#u-add'); if(ua)ua.onclick=()=>{GOV.unknowns.push({label:$('#u-label').value,info:$('#u-info').value,asset:$('#u-asset').value});refreshGovernance();};
   $('#view-governance').querySelectorAll('button[data-unk]').forEach(b=>b.onclick=()=>{GOV.unknowns.splice(+b.dataset.unk,1);refreshGovernance();});
   const pa=$('#g-policy-apply'); if(pa)pa.onclick=()=>{try{GOV.policy=JSON.parse($('#g-policy').value);$('#g-policy-err').textContent='';refreshGovernance();}catch(err){$('#g-policy-err').textContent='invalid JSON: '+err.message;}};
@@ -1634,7 +1672,7 @@ function renderHowTo(){
   requirements ShorSight can evidence itself (e.g. the inventory exists); the rest are organizational and answered
   manually. (Crypto-agility is measured <i>here</i>, not in Risk Management.)</p></div>
   <div class="step"><h3>Governance</h3><p>Edit the <code>governance.json</code>: the org-wide <b>CRQC horizon Z</b>
-  (<code>crqcYear</code> / <code>crqcYearSignatures</code>), manual unknowns, and the full policy JSON. Per-asset
+  (<code>crqcYear</code> / <code>crqcYearSignatures</code> / <code>crqcYearLate</code>), manual unknowns, and the full policy JSON. Per-asset
   fields (X, Y, security objectives, treatment, …) live in <b>Risk Management</b>. <b>Save</b>/<b>Load</b> keeps the
   config next to your CBOM. Everything recomputes live.</p></div>
 

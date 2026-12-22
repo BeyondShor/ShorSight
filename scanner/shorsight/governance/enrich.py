@@ -93,7 +93,7 @@ def enrich_cbom(cbom: dict, config) -> dict:
             meta_props.append({"name": "crypto:sourceGovernance", "value": payload})
 
     _add_meta(meta_props, "crypto:riskParameters",
-              {k: config.risk[k] for k in ("crqcYear", "crqcYearSignatures",
+              {k: config.risk[k] for k in ("crqcYear", "crqcYearSignatures", "crqcYearLate",
                                            "migrationYears", "defaultShelfLifeYears")
                if k in config.risk})
     # the CAMM assessment is organisation-level, not per-component: it belongs in metadata

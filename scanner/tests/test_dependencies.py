@@ -117,7 +117,7 @@ def test_pcap_ssh_tags_algorithms_with_their_protocol():
     rows = list(pcap._parse_ssh(b"SSH-2.0-OpenSSH_9.6\r\n" + packet, kb))
     algo_rows = [r for r in rows if len(r) > 5 and r[5]]
     assert algo_rows, "no algorithm rows produced"
-    assert all(r[5] == {"partOf": "SSH"} for r in algo_rows)
+    assert all(r[5] == {"partOf": ["SSH"]} for r in algo_rows)
 
 
 # --- merge ---------------------------------------------------------------------------

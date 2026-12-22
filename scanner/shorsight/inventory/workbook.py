@@ -216,10 +216,24 @@ def _risk_rows(gov: dict) -> list[list]:
     r = gov.get("risk", {}) or {}
     b = r.get("buckets", {}) or {}
     p = r.get("params", {}) or {}
-    rows = [["Risk analysis (BSI-200-3 style, Mosca-anchored)"],
+    rows = [["Risk analysis (BSI-Standard 200-3, urgency after Mosca)"],
             ["Acute", b.get("acute", 0), "Quantum", b.get("quantum", 0), "None", b.get("none", 0),
-             "CRQC year (Z)", p.get("crqcYear", ""), "signatures", p.get("crqcYearSignatures", "")], []]
+             "CRQC year (Z)", p.get("crqcYear", ""), "signatures", p.get("crqcYearSignatures", ""), "late case", p.get("crqcYearLate", "")], []]
 
+    rows.append(["Findings by risk"])
+    rows.append(["Object", "Use", "Risk", "Urgent", "Tipping year (now + X + Y)", "Finish by",
+                 "Start by", "Deadline set by", "Policy recommends until", "Exposure", "Migration",
+                 "CVEs", "Reason"])
+    for i in r.get("items", []) or []:
+        rows.append([i.get("component", ""), i.get("role", ""), i.get("category", ""),
+                     "yes" if i.get("urgent") else "no", i.get("tippingYear") or "",
+                     i.get("deadlineYear") or "", i.get("startByYear") or "",
+                     i.get("deadlineBasis") or "", i.get("policyUntil") or "", i.get("exposure", ""),
+                     "pqc-only, but still found" if i.get("statusConflict") else i.get("migrationStatus", ""),
+                     ", ".join(c.get("id", "") for c in i.get("cves", []) or []),
+                     " ".join(x for x in (i.get("summary", ""), i.get("mosca", "")) if x)])
+
+    rows += [[]]
     rows.append(["Risk objects (algorithm × asset)"])
     rows.append(["Object", "Asset", "Regime", "Classical", "Quantum", "Impact", "Impact state",
                  "Urgency", "Risk category", "Treatment", "Treatment details", "Decided by",
@@ -284,4 +298,10 @@ def build_workbook(cbom: dict, governance: dict | None = None) -> bytes:
              ["Tool", f"{tool.get('name', 'ShorSight')} {tool.get('version', '')}".strip()],
              ["Generated", datetime.now().strftime("%Y-%m-%d %H:%M")],
              ["Sheets", ", ".join(n for n, _ in sheets)]]
+    for entry in inv.coverage(cbom):
+        cover += [[], [f"Coverage of {entry.get('source', '')}"]]
+        for label, key in (("Parsed", "parsed"), ("Read as text", "heuristic"), ("Not read", "skipped")):
+            counts = entry.get(key)
+            if isinstance(counts, dict) and counts:
+                cover.append([label, ", ".join(f"{n} {k}" for n, k in sorted(counts.items()))])
     return _xlsx([("Overview", cover), *sheets])

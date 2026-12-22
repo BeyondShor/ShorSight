@@ -221,7 +221,7 @@ class JavaScriptDetector:
         else:
             grammar = _EXT_GRAMMAR.get(ext, "javascript")
         try:
-            tree = self._parser(grammar).parse(source.encode("utf-8"))
+            tree = params.parse(self._parser(grammar), source)
         except (ValueError, RuntimeError):
             return []
 

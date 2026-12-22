@@ -72,6 +72,8 @@ def _cipher_algos(name: str, kb: KnowledgeBase) -> list:
         if keep(algo):
             seen.add(algo.canonical)
             out.append(algo)
+    if "encrypt" in params.rsa_use(name) and "RSA" not in seen:
+        out.append(kb.by_canonical("RSA"))      # AES128-SHA: RSA key transport goes unnamed
     return _fix_3des(out, name, kb)
 
 
@@ -149,18 +151,18 @@ def probe_tls(host: str, port: int, kb: KnowledgeBase, timeout: float = 6.0,
         parent = pf.algorithm.canonical if pf else None
         for algo in _cipher_algos(cipher_name, kb):
             prior = by_algo.get(algo.canonical)
+            meta = pcap.suite_meta(algo, cipher_name, parent)
             if prior is not None:
                 # already offered under an earlier version — record this one too, so the
                 # protocol -> algorithm edges stay complete instead of naming only the first
-                if parent and parent not in prior.metadata.setdefault("partOf", []):
-                    prior.metadata["partOf"].append(parent)
+                pcap._merge_meta(prior.metadata, meta)
                 continue
             f = Finding(
                 raw=cipher_name, asset_type=AssetType.ALGORITHM, algorithm=algo,
                 location=_loc(endpoint, cipher_name),
                 evidence=f"TLS cipher '{algo.canonical}' from suite {cipher_name} ({name})",
                 detector="tls-endpoint", confidence=0.9, confidence_level="literal",
-                metadata={"partOf": [parent]} if parent else {})
+                metadata=meta)
             by_algo[algo.canonical] = f
             findings.append(f)
         if der and cert_der is None:
@@ -295,15 +297,14 @@ def parse_nmap_ssl_xml(xml: str | bytes, kb: KnowledgeBase,
                      ep=ep, by_algo=by_algo) -> None:
             """One finding per algorithm; repeat sightings only extend its protocol edges."""
             prior = by_algo.get(algo.canonical)
+            meta = pcap.suite_meta(algo, raw, parent)
             if prior is not None:
-                if parent and parent not in prior.metadata.setdefault("partOf", []):
-                    prior.metadata["partOf"].append(parent)
+                pcap._merge_meta(prior.metadata, meta)
                 return
             f = Finding(
                 raw=raw, asset_type=AssetType.ALGORITHM, algorithm=algo,
                 location=_loc(ep, raw), evidence=evidence, detector="nmap-ssl",
-                confidence=0.9, confidence_level="literal",
-                metadata={"partOf": [parent]} if parent else {})
+                confidence=0.9, confidence_level="literal", metadata=meta)
             by_algo[algo.canonical] = f
             findings.append(f)
 
@@ -366,12 +367,13 @@ def parse_testssl_json(data: str | bytes, kb: KnowledgeBase,
     if isinstance(rows, dict):
         rows = [rows]
     findings: list[Finding] = []
-    seen: set[tuple] = set()
+    seen: dict[tuple, Finding] = {}
 
     def add(f: Finding, key) -> None:
         if key in seen:
+            pcap._merge_meta(seen[key].metadata, f.metadata)
             return
-        seen.add(key)
+        seen[key] = f
         findings.append(f)
 
     for row in rows:
@@ -395,7 +397,8 @@ def parse_testssl_json(data: str | bytes, kb: KnowledgeBase,
                             raw=tok, asset_type=AssetType.ALGORITHM, algorithm=algo,
                             location=_loc(ep, tok),
                             evidence=f"TLS cipher '{algo.canonical}' from suite {tok} (testssl)",
-                            detector="testssl", confidence=0.9, confidence_level="literal"),
+                            detector="testssl", confidence=0.9, confidence_level="literal",
+                            metadata=pcap.suite_meta(algo, tok, None)),
                             ("cipher", algo.canonical))
                     break
         elif rid.startswith("FS_") and any(k in rid.lower() for k in ("curve", "group", "kem")):

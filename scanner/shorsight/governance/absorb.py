@@ -18,7 +18,7 @@ import json
 
 from .config import GovernanceConfig, treatment_key
 
-_RISK_KEYS = ("crqcYear", "crqcYearSignatures", "migrationYears", "defaultShelfLifeYears")
+_RISK_KEYS = ("crqcYear", "crqcYearSignatures", "crqcYearLate", "migrationYears", "defaultShelfLifeYears")
 
 
 def _meta(cbom: dict, name: str) -> list:

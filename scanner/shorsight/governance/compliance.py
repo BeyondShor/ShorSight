@@ -91,9 +91,6 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", (s or "").lower())
 
 
-_SIGN_ONLY = {"sign", "verify"}
-
-
 def _param_number(asset: dict) -> int | None:
     """The asset's parameter set as a number. ``parameterSetIdentifier`` is not always
     numeric (``SHA2-128s``, ``640-AES``, ``460896f``); its largest number is the size the
@@ -106,12 +103,22 @@ def _param_number(asset: dict) -> int | None:
 
 def _sunset(entry: dict, asset: dict) -> int | None:
     """The applicable end year: signature-only use may run longer (RSA, EC curves)."""
-    until = entry.get("until")
     later = entry.get("untilSignatureOnly")
-    funcs = set(asset.get("functions") or [])
-    if later and funcs and funcs <= _SIGN_ONLY:
-        return later
-    return until
+    return later if later and asset.get("role") == "signature" else entry.get("until")
+
+
+def policy_until(policy: dict, asset: dict) -> int | None:
+    """The last year `policy` recommends this asset, or None if it names no end.
+
+    Shared with the risk analysis, so both give the same date for the same mechanism."""
+    keys = {_norm(asset["name"]), _norm(asset["canonical"])}
+    if asset["assetType"] == "protocol":
+        entries = [v for k, v in (policy.get("protocols") or {}).items() if _norm(k) in keys]
+    else:
+        entries = [e for e in policy.get("allowed") or [] if _norm(e["name"]) in keys]
+    years = [y for y in (_sunset(e, asset) for e in entries) if y]
+    years += [int(y) for k, y in (policy.get("deprecations") or {}).items() if _norm(k) in keys]
+    return min(years) if years else None
 
 
 def _waiver_year(expires) -> int:
@@ -191,6 +198,11 @@ def check(cbom: dict, policy: dict, today_year: int | None = None,
             continue
         checked += 1
         keys = {_norm(a["name"]), _norm(a["canonical"])}
+        if a["nonSecurity"]:
+            advisories.append(Advisory(a["canonical"],
+                f"{a['canonical']} is only used where the code declares it as not security "
+                f"relevant (usedforsecurity=False), so the policy does not apply", "", a["sources"]))
+            continue
 
         if keys & disallowed or a["classical"] == "broken":
             viols.append(Violation(a["canonical"], a["name"], "DISALLOWED", "high",

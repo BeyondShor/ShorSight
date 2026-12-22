@@ -14,3 +14,12 @@ The documents themselves are not redistributed here; read them at the BSI.
 | [NIST FIPS 203, 204, 205](https://csrc.nist.gov/projects/post-quantum-cryptography) | | 2024-08-13 | ML-KEM, ML-DSA, SLH-DSA |
 | [NIST IR 8545](https://csrc.nist.gov/pubs/ir/8545/final): status report on the fourth round | | 2025-03 | HQC selection |
 
+The risk analysis rests on:
+
+| Source | Used for |
+|---|---|
+| [BSI-Standard 200-3](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Grundschutz/BSI_Standards/standard_200_3.pdf?__blob=publicationFile): Risikoanalyse auf der Basis von IT-Grundschutz | the risk matrix (figure 3) |
+| [BSI: Entwicklungsstand Quantencomputer](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/Studien/Quantencomputer/Entwicklungstand_QC_V_2_2.pdf?__blob=publicationFile), version 2.2 | the late case for the CRQC year, 2040 (15 years from 2025) |
+| [Cloudflare post-quantum roadmap](https://blog.cloudflare.com/post-quantum-roadmap/) | the early case for signatures, 2030 |
+
+All three years are assumptions, not predictions, and can be changed in `governance.json`.

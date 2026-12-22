@@ -51,7 +51,7 @@ class GoDetector:
 
     def scan(self, path: str, source: str) -> list[Finding]:
         try:
-            tree = self._parser.parse(source.encode("utf-8", "replace"))
+            tree = params.parse(self._parser, source)
         except (ValueError, RuntimeError):
             return []
         lines = source.splitlines()
@@ -183,7 +183,8 @@ class GoDetector:
         for node in _walk(tree.root_node):
             if node.type in ("interpreted_string_literal", "raw_string_literal"):
                 val = _str(node)
-                if val.lower() in params._CURVES:
+                if val.lower() in params._CURVES or not params.is_spec(val) \
+                        or params.is_compared(node):
                     continue
                 for algo in self.kb.matches_in_name(val):
                     str_hits.append((algo, node.start_point[0] + 1, val))

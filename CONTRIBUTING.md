@@ -45,14 +45,16 @@ scanner/shorsight/
   images.py      export and flatten a container image into a directory
   progress.py    the terminal progress bar for long scans
   model.py       Finding / Algorithm / Location — the internal vocabulary
-  detectors/     language detectors (python_ast, javascript, go, java, …) plus the
-                 non-code ones (certs, configs, keystores, manual)
+  coverage.py    what a scan parsed, read as text or could not read
+  detectors/     language detectors (python_ast, javascript, go, java, …), `text` for
+                 languages without a parser, and the non-code ones (certs, configs,
+                 commands, keystores, manual)
   knowledge/     crypto knowledge base + data/*.json (algorithms, libraries, OIDs, policy)
   assessment/    declared + installed package versions, CVE/CWE enrichment (OSV / NVD)
   network/       pcap parsing and the live endpoint scan: built-in TLS/SSH probes, the TLS 1.3
                  key-exchange group probe, STARTTLS, and nmap / ssh-audit / testssl.sh when present
   cbom/          CBOM builder, merge, JSON schema + validation
-  governance/    compliance (BSI TR-02102), Mosca risk, CAMM maturity, SARIF
+  governance/    compliance (BSI TR-02102), Mosca risk, CAMM maturity, diff, SARIF
   inventory/     stdlib-only web server, static UI, .xlsx workbook
 scanner/tests/   pytest suite
 ```

@@ -27,15 +27,6 @@ from . import params
 from .owner import LibraryOwner
 
 LANG = "java"
-_RSA_SIZES = {512, 768, 1024, 1536, 2048, 3072, 4096, 7680, 8192, 15360, 16384}
-# JWA (RFC 7518) identifiers a JOSE library carries as strings (jjwt uses 'HS384',
-# not 'HmacSHA384'); each decomposes into the primitives it entails.
-_JWA_TOKEN = {
-    "HS256": ("HMAC", "SHA-256"), "HS384": ("HMAC", "SHA-384"), "HS512": ("HMAC", "SHA-512"),
-    "RS256": ("RSA", "SHA-256"), "RS384": ("RSA", "SHA-384"), "RS512": ("RSA", "SHA-512"),
-    "PS256": ("RSA", "SHA-256"), "PS384": ("RSA", "SHA-384"), "PS512": ("RSA", "SHA-512"),
-    "ES256": ("ECDSA", "SHA-256"), "ES384": ("ECDSA", "SHA-384"), "ES512": ("ECDSA", "SHA-512"),
-}
 _SIZE_METHODS = {"initialize", "init", "setkeysize", "keysize"}
 # getInstance("EC")/("ECDSA") name a key pair generator that is, in practice, ECDSA
 _EC_KEY_ALGS = {"ec", "ecdsa"}
@@ -63,7 +54,7 @@ class JavaDetector:
 
     def scan(self, path: str, source: str) -> list[Finding]:
         try:
-            tree = self._parser.parse(source.encode("utf-8", "replace"))
+            tree = params.parse(self._parser, source)
         except (ValueError, RuntimeError):
             return []
         lines = source.splitlines()
@@ -126,6 +117,8 @@ class JavaDetector:
             elif node.type == "object_creation_expression":
                 self._handle_creation(node, add)
             elif node.type == "string_literal":
+                if params.is_compared(node):
+                    continue
                 # JCA algorithm strings ("SHA256withRSA", "AES/GCM/NoPadding") often
                 # reach getInstance through a variable/field/constant; in a
                 # crypto-relevant file, mine every string-literal spec. matches_in_name
@@ -183,7 +176,7 @@ class JavaDetector:
                         bits = int(re.sub(r"[lL_]+$", "", n.text.decode()))
                     except ValueError:
                         continue
-                    if bits in _RSA_SIZES:
+                    if bits in params.RSA_SIZES:
                         size_hits.append((bits, line))
 
     def _handle_creation(self, node, add):
@@ -207,10 +200,10 @@ class JavaDetector:
     def _emit_spec(self, spec: str, line: int, add, level: str = "literal"):
         """A JCA algorithm string ("AES/GCM/NoPadding", "SHA256withRSA") -> its algorithm(s)."""
         s = spec.strip()
-        if not s:
+        if not s or not params.is_spec(s):
             return
-        if s.upper() in _JWA_TOKEN:                   # JOSE token 'HS384' -> HMAC + SHA-384
-            for canon in _JWA_TOKEN[s.upper()]:
+        if s.upper() in params.JWA_TOKEN:                   # JOSE token 'HS384' -> HMAC + SHA-384
+            for canon in params.JWA_TOKEN[s.upper()]:
                 a = self.kb.by_canonical(canon)
                 if a:
                     add(a, line, AssetType.ALGORITHM, spec, f"{a.canonical} via JWA '{spec}'",
