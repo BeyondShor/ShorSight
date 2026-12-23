@@ -1,5 +1,5 @@
 {
-  "_revision": "2026-12-05",
+  "_revision": "2026-12-23",
   "_comment": "Algorithm normalization + assessment DB. 'aliases' are matched after stripping separators and lowercasing (see normalization.py). 'quantum'/'classical' drive the inventory visualization. Extend freely.",
   "_oid_provenance": "OIDs verified 2026-07-05 against authoritative registries: NIST CSOR (2.16.840.1.101.3.4.* — AES modes, SHA-2/3, ML-KEM, ML-DSA; https://csrc.nist.gov/projects/computer-security-objects-register); RFC 8410 (Ed25519/Ed448/X25519/X448); RFC 3279 (DSA, MD2, MD5, SHA-1); RFC 8018/PKCS#5 (PBKDF2, des-ede3-cbc, rc2CBC, desCBC); RFC 8103 (ChaCha20-Poly1305); RFC 8708 (HSS/LMS); RFC 7914 (scrypt); PKCS#3 (dhKeyAgreement); RSADSI arc (RC4); TeleTrust (RIPEMD-160). No single canonical OID exists for AES-CTR, generic HMAC/HKDF, generic SLH-DSA (12 parameterised variants .20-.31), GOST/Streebog, or bare protocols — left blank by design.",
   "algorithms": [
@@ -581,10 +581,10 @@
       "primitive": "signature",
       "parameter_set": "256",
       "family": "asymmetric",
-      "classical": "secure",
+      "classical": "weak",
       "quantum": "unsafe",
       "oid": "1.2.840.10045.4.3.2",
-      "rationale": "Elliptic-curve signatures; broken by Shor's algorithm."
+      "rationale": "Elliptic-curve signatures; broken by Shor's algorithm. Rated weak as a precaution: Google Chrome (2026-12-03) and Microsoft Edge (2026-12-04) will stop accepting CA keys on P-256 from 2027-03-15. The announcements followed the NSA advisory of 2026-12-02, which cited undisclosed discoveries against cryptography in use. No agency has named the affected algorithm and no attack on P-256 is public. Prefer P-384 as the classical algorithm. https://blog.google/security/keeping-https-connections-safe-in-chrome/"
     },
     {
       "canonical": "ECDH",
@@ -609,9 +609,9 @@
       "primitive": "key-agree",
       "parameter_set": "256",
       "family": "asymmetric",
-      "classical": "secure",
+      "classical": "weak",
       "quantum": "unsafe",
-      "rationale": "Elliptic-curve key agreement; broken by Shor's algorithm."
+      "rationale": "Elliptic-curve key agreement; broken by Shor's algorithm. Rated weak as a precaution: Google Chrome (2026-12-03) and Microsoft Edge (2026-12-04) will stop accepting CA keys on P-256 from 2027-03-15. The announcements followed the NSA advisory of 2026-12-02, which cited undisclosed discoveries against cryptography in use. No agency has named the affected algorithm and no attack on P-256 is public. Prefer P-384 as the classical algorithm. https://blog.google/security/keeping-https-connections-safe-in-chrome/"
     },
     {
       "canonical": "EC-P256",
@@ -620,9 +620,9 @@
       "primitive": "key-agree",
       "parameter_set": "256",
       "family": "asymmetric",
-      "classical": "secure",
+      "classical": "weak",
       "quantum": "unsafe",
-      "rationale": "NIST P-256 elliptic curve (key agreement unless the source shows only signing; the curve alone does not say); broken by Shor's algorithm."
+      "rationale": "NIST P-256 elliptic curve (key agreement unless the source shows only signing; the curve alone does not say); broken by Shor's algorithm. Rated weak as a precaution: Google Chrome (2026-12-03) and Microsoft Edge (2026-12-04) will stop accepting CA keys on P-256 from 2027-03-15. The announcements followed the NSA advisory of 2026-12-02, which cited undisclosed discoveries against cryptography in use. No agency has named the affected algorithm and no attack on P-256 is public. Prefer P-384 as the classical algorithm. https://blog.google/security/keeping-https-connections-safe-in-chrome/"
     },
     {
       "canonical": "EC",

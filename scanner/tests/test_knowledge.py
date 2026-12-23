@@ -137,3 +137,15 @@ def test_policy_parameter_sets_match_the_knowledge_base():
                 if nums:
                     sizes.add(max(nums))
         assert set(psets) <= sizes, (a["name"], psets, sorted(sizes))
+
+
+def test_p256_is_rated_weak_and_says_why():
+    """A precautionary rating: it must name its source and must not claim a public attack."""
+    kb = default_knowledge_base()
+    for canonical in ("EC-P256", "ECDSA-P256", "ECDH-P256"):
+        a = kb.by_canonical(canonical)
+        assert a.classical.value == "weak", canonical
+        assert "precaution" in a.rationale and "no attack on P-256 is public" in a.rationale
+        assert "https://" in a.rationale
+    for canonical in ("EC-P384", "X25519", "SecP256r1MLKEM768"):
+        assert kb.by_canonical(canonical).classical.value == "secure", canonical

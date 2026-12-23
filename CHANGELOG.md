@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **P-256 is rated classically `weak`** (`EC-P256`, `ECDSA-P256`, `ECDH-P256`) as a precaution, after
+  Chrome and Edge announced that they will stop accepting CA keys on P-256 from 2027-03-15. No attack
+  is public and no agency has named the affected algorithm. The risk analysis therefore lists P-256
+  as acute. Other 256-bit curves and the hybrid group SecP256r1MLKEM768 keep their rating.
+
 ## 0.5.0 — 2026-12-23
 
 A deeper scanner and a risk analysis that explains its dates. No new dependencies.
