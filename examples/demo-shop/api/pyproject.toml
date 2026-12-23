@@ -1,0 +1,7 @@
+[tool.poetry]
+name = "demo-shop-api"
+version = "0.1.0"
+
+[tool.poetry.dependencies]
+python = "^3.10"
+cryptography = "^42.0"

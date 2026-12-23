@@ -2,7 +2,7 @@
 
 ShorSight is a command-line tool (with an additional web interface) that builds a cryptography inventory and assesses post-quantum readiness. It is written in Python and runs on **Linux**, **Windows** and **macOS**.
 
-This guide covers installation only. **How to *use* ShorSight is documented in [README.md](README.md#command-line-usage).**
+This guide covers installation only. **How to *use* ShorSight is documented in [docs/cli.md](docs/cli.md).**
 
 ---
 
@@ -192,7 +192,7 @@ To confirm the web app works:
 shorsight serve                       # then open http://127.0.0.1:8000, stop with Ctrl+C
 ```
 
-**Next step: [README.md § Command-line usage](README.md#command-line-usage).**
+**Next step: [docs/cli.md](docs/cli.md).**
 
 ---
 
