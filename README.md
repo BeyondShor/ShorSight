@@ -336,7 +336,7 @@ NON-COMPLIANT against BSI TR-02102: 3 violation(s) of 15 algorithms
 Policy notes (do not affect compliance): 1
   X25519MLKEM768: Quantum-safe hybrid, but its classical part X25519 is not among the
   BSI-recommended groups (TR-02102-2 Table 10, TR-02102-4). For strict BSI conformity offer
-  SecP256r1MLKEM768 or SecP384r1MLKEM1024 as well.
+  SecP384r1MLKEM1024 as well.
 
 Migration timeline (dated transitions): 9
   by 2031: TLS1.2 — TLS1.2 recommended until 2031; move to TLS 1.3 with a hybrid post-quantum key exchange

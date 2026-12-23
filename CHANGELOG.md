@@ -7,6 +7,8 @@
   Chrome and Edge announced that they will stop accepting CA keys on P-256 from 2027-03-15. No attack
   is public and no agency has named the affected algorithm. The risk analysis therefore lists P-256
   as acute. Other 256-bit curves and the hybrid group SecP256r1MLKEM768 keep their rating.
+- The note on X25519MLKEM768 suggests only SecP384r1MLKEM1024 for strict BSI conformity. Systems that
+  already offer SecP256r1MLKEM768 still get no note.
 
 ## 0.5.0 — 2026-12-23
 

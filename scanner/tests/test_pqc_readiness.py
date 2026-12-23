@@ -170,7 +170,8 @@ def test_bsi_hybrids_are_compliant_x25519_hybrid_gets_a_note():
     res = _check(_asset("X25519MLKEM768", pset=768, family="hybrid", quantum="safe"))
     assert res.compliant                                  # a note, not a violation
     assert [a.component for a in res.advisories] == ["X25519MLKEM768"]
-    assert "SecP256r1MLKEM768" in res.advisories[0].detail
+    assert "SecP384r1MLKEM1024" in res.advisories[0].detail
+    assert "P256" not in res.advisories[0].detail     # never suggest a P-256 group
     res = _check(_asset("X25519MLKEM768", pset=768, family="hybrid", quantum="safe"),
                  _asset("SecP256r1MLKEM768", pset=768, family="hybrid", quantum="safe"))
     assert res.compliant and not res.advisories       # the BSI variant is offered already

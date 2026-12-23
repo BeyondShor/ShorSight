@@ -2,7 +2,7 @@
   "_comment": "BSI TR-02102 recommended mechanisms, encoded from the official BSI documents listed under 'sources' (table numbers in each 'reference'). Allow-list mode: any algorithm NOT in 'allowed' is flagged NOT_ALLOWED (a review item: add a waiver if it is acceptable in your context). 'until' = last year a classical mechanism is recommended (dated transition -> timeline); 'untilSignatureOnly' = the later sunset when the asset is only used to sign/verify. 'advisory' = a non-blocking note shown with the result, unless one of 'advisoryUnlessPresent' is in the inventory too. Every value must be traceable to a source below.",
   "name": "BSI TR-02102",
   "standard": "BSI TR-02102-1 (general), -2 (TLS), -4 (SSH)",
-  "revision": "2026-12-05",
+  "revision": "2026-12-23",
   "sources": [
     {"id": "TR-02102-1", "version": "2026-01", "date": "2026-01-23",
      "url": "https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.pdf?__blob=publicationFile"},
@@ -98,7 +98,7 @@
      "reference": "TR-02102-2 (2026-01) Table 10 note and TR-02102-4: the BSI intends to recommend SecP384r1MLKEM1024 / mlkem1024nistp384-sha384 once the RFC is adopted. For TLS 1.3 this is RFC 10024 (August 2026); the formal recommendation is expected with the next TR revision."},
     {"name": "X25519MLKEM768", "quantumSafe": true,
      "reference": "TR-02102-1 section 2.2 recommends hybrid key agreement with ML-KEM-768 (Table 2.7); RFC 10024 (TLS 1.3 group 0x11EC)",
-     "advisory": "Quantum-safe hybrid, but its classical part X25519 is not among the BSI-recommended groups (TR-02102-2 Table 10, TR-02102-4). For strict BSI conformity offer SecP256r1MLKEM768 or SecP384r1MLKEM1024 as well.",
+     "advisory": "Quantum-safe hybrid, but its classical part X25519 is not among the BSI-recommended groups (TR-02102-2 Table 10, TR-02102-4). For strict BSI conformity offer SecP384r1MLKEM1024 as well.",
      "advisoryUnlessPresent": ["SecP256r1MLKEM768", "SecP384r1MLKEM1024"]},
 
     {"name": "ML-DSA", "parameterSets": [65, 87], "quantumSafe": true,
