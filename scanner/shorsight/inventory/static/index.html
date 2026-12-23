@@ -19,7 +19,7 @@
     --bg:#fbfbfd; --pan:#eef0f7; --fg:#13162e; --muted:#50556f; --line:#c9cddd;
     --safe:#1f36d6; --vul:#e65300; --unsafe:#a83b00; --weak:#755600; --mark:#dde2ff;
     --broken:var(--unsafe); --secure:var(--safe); --unknown:var(--muted);
-    --fill-safe:var(--safe); --fill-unsafe:var(--vul); --fill-weak:#c79a1e; --fill-unknown:#a3a8bd;
+    --fill-safe:var(--safe); --fill-unsafe:repeating-linear-gradient(90deg,var(--vul) 0 3px,transparent 3px 5px); --fill-weak:#c79a1e; --fill-unknown:#a3a8bd;
     --mono:'Atkinson Hyperlegible Mono',ui-monospace,Menlo,Consolas,monospace;
   }
   :root[data-theme="dark"]{
@@ -138,6 +138,8 @@
   .b-unsafe,.b-broken,.sev-high{color:var(--unsafe)}
   .b-weak,.sev-medium,.needs-input{color:var(--weak)}
   .b-unknown,.sev-low{color:var(--muted)}
+  /* evidence grade: how sure the finding is, not whether it is safe, so ink instead of blue */
+  .b-literal{color:var(--fg)} .b-resolved{color:var(--muted)} .b-name-only{color:var(--muted);border-style:dashed}
   .sev-critical{background:var(--unsafe);border-color:var(--unsafe);color:var(--bg)}
   .pill{font-size:15px;color:var(--muted);border:1px solid var(--line);padding:0 6px;
         overflow-wrap:anywhere;max-width:100%}
@@ -653,10 +655,9 @@ const cls = v => CLASS_TOKEN.has(String(v)) ? String(v) : 'unknown';
 const STATUS_TOKEN = new Set(['met','partial','no']);
 const cls2 = v => STATUS_TOKEN.has(String(v)) ? String(v) : 'no';
 const badge=(type,val)=>`<span class="badge b-${cls(val)}">${esc(val)}</span>`;
-// evidence grade -> tint + rank (literal strongest). See crypto:confidence in the CBOM builder.
-const CONF_TINT={literal:'safe',resolved:'unknown','name-only':'weak'};
+// evidence grade -> rank (literal strongest). See crypto:confidence in the CBOM builder.
 const CONF_RANK={'name-only':0,resolved:1,literal:2};
-const confBadge=v=>`<span class="badge b-${CONF_TINT[v]||'unknown'}">${esc(v||'resolved')}</span>`;
+const confBadge=v=>`<span class="badge b-${v in CONF_RANK?v:'resolved'}">${esc(v||'resolved')}</span>`;
 const sevBadge=c=>`<span class="badge sev-${cls(c.severity)}" title="${esc(c.severity)}, open advisory">${cveA(c.id)}${c.score!=null?' '+esc(c.score):''}</span>`;
 
 function renderCards(M){
