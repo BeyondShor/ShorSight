@@ -168,9 +168,9 @@ shorsight scan ./service --validate -o cbom.json
 | `--no-summary` | suppress the human-readable summary |
 | `--no-progress` | suppress the progress bar |
 
-`-l/--language` accepts a language (`python`, `javascript`, `java`, `go`, `php`, `rust`,
-`csharp`, `c`, `cpp`) or a non-code source kind (`certs`, `configs`, `keystores`, `manual`,
-`installed`). It is most useful on a container image, whose system trust store can
+`-l/--language` accepts a parsed language (`python`, `javascript`, `java`, `go`, `php`, `rust`,
+`csharp`, `c`, `cpp`), a language read as text (`kotlin`, `swift`, `ruby`, … — `scan --help` lists
+them all) or a non-code source kind (`certs`, `configs`, `keystores`, `manual`, `installed`). It is most useful on a container image, whose system trust store can
 otherwise contribute a few hundred certificate assets:
 
 ```bash
@@ -193,14 +193,22 @@ Afterwards a summary is printed (also on stderr — `--no-summary` turns it off)
 ```
 === Crypto inventory summary ===
 sources             : 1 service (local)
-distinct algorithms : 14
-  quantum-safe      : 6
-  quantum-unsafe    : 8
-  classical broken  : 2
-  classical weak    : 3
-libraries detected  : 4 (Node.js crypto, jsonwebtoken, pyca/cryptography, …)
-algorithms          : 3DES, AES-128-CBC, AES-256-GCM, EC-P384, MD5, RSA-1024, SHA-1, …
+parsed              : python 1
+read as text        : ruby 1
+NOT read            : Nim 1, Zig 1
+  -> files listed as NOT read may contain cryptography that is missing here
+distinct algorithms : 5
+  quantum-safe      : 2
+  quantum-unsafe    : 3
+  quantum-unknown   : 0
+  classical broken  : 1
+  classical weak    : 1
+libraries detected  : 2 (Python stdlib (hashlib), pyca/cryptography)
+sinks (network I/O) : 0
+algorithms          : AES-GCM, EC-P384, MD5, RSA-1024, SHA-256
 ```
+
+The lines `parsed`, `read as text` and `NOT read` are the coverage report. If a language parser is not installed, its files appear under `NOT read` with the extra that is missing.
 
 ### Manual entry: crypto no scanner reaches
 
@@ -277,7 +285,7 @@ shorsight diff cbom-june.json cbom-december.json
 shorsight diff main.json branch.json --fail-on-new     # exit code 1 if a new risk appeared
 ```
 
-If the two CBOMs come from different ShorSight or knowledge-base versions or cover different sources, the output says so, because a change may then come from the scanner and not from your code. `--json` prints the result for further processing, `--config` applies a `governance.json`.
+If the two CBOMs come from different ShorSight or knowledge-base versions or cover different sources, the output says so, because a change may then come from the scanner and not from your code. Assets are compared by their exact name: if RSA-1024 becomes RSA-3072, the first is gone and the second is a new quantum risk, which `--fail-on-new` reports. `--json` prints the result for further processing, `--config` applies a `governance.json`.
 
 ## `shorsight export`
 
@@ -366,7 +374,7 @@ It runs in four sections, each skippable at its prompt:
 
 | Section | Asks about |
 |---|---|
-| `global` | the CRQC horizons Z (separately for confidentiality and signatures), and the default X and Y |
+| `global` | the CRQC horizons Z (separately for confidentiality and signatures), and the default X and Y. The late case (`crqcYearLate`) is changed in the file |
 | `assets` | per scanned source: owner, risk owner, data classification, criticality, shelf-life X, migration time Y, the four **security objectives** (1–4) and the **economic damage** (1–4) |
 | `components` | per algorithm: migration status, and whether replacing it depends on a vendor |
 | `treatments` | per *(source × algorithm)* risk object: the treatment (avoid / reduce / transfer / accept), its justification, and who decided |
@@ -629,7 +637,8 @@ An editable **`governance.json`** drives three deterministic analyses over the C
 - **Risk Management (Mosca + BSI 200-3)** — a **quantum exposure register** plus **two
   qualitative risk matrices** (the risk matrix of BSI-Standard 200-3, categories *gering/mittel/hoch/sehr
   hoch*), split by threat regime: an **acute** matrix (classical severity today) and a **quantum**
-  matrix (Mosca urgency, `X + Y > Z`). Each risk object is an *(algorithm × asset)* tuple. The
+  matrix (Mosca urgency, `X + Y > Z`). Each risk object is an *(algorithm × asset)* tuple; a
+  library with open CVEs is a risk object of its own. The
   shared **impact axis** is human-set per asset — four **security objectives** (confidentiality,
   integrity, authenticity, non-repudiation) and the **economic damage on failure** (a BIA/SBF
   complement), each 1–4; a tuple's impact is `max(role-relevant objectives, economic damage)`, and
@@ -651,7 +660,7 @@ value cites the table or section of its source ([docs/sources.md](https://github
 
 # The web app & workbook
 
-`shorsight serve` runs a local, dependency-free web app: load a CBOM (drag & drop), upload a `.pcap`, scan a path/GitHub URL/**container image** (`docker://name:tag`), or run a **live network scan** straight from the browser — all reachable right from the start screen, nothing has to be loaded first. It shows quantum-readiness and classical-strength charts, a filterable/sortable algorithm table, a click-through detail panel (rationale, CWEs, every `file:line` — **deep-linked to the exact line on GitHub/GitLab** for open-source repos), libraries with CVE status, network sinks, and the governance tabs with a live `governance.json` editor. Every load/scan is merged into the inventory (multi-source) and scans always look up CVEs.
+`shorsight serve` runs a local, dependency-free web app: load a CBOM (drag & drop), upload a `.pcap`, scan a path/GitHub URL/**container image** (`docker://name:tag`), or run a **live network scan** straight from the browser — all reachable right from the start screen, nothing has to be loaded first. It shows quantum-readiness and classical-strength charts, a filterable/sortable algorithm table, a click-through detail panel (rationale, CWEs, every `file:line` — **deep-linked to the exact line on GitHub/GitLab** for open-source repos), libraries with CVE status, network sinks, what the scan could not read, and the governance tabs with a live `governance.json` editor. Every load/scan is merged into the inventory (multi-source) and scans always look up CVEs.
 
 A browser scan shows **the same progress the CLI does**: a strip under the header reports the stage it is in and, while files are being read, fills against the real file count (`525 / 1050 files · 50.0%`). Steps with nothing to measure — cloning a repository, exporting an image, looking up CVEs — say so and animate instead of inventing a percentage. The page polls `/api/scan-progress` on a second connection, so the scan response itself is unchanged.
 

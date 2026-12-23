@@ -41,7 +41,7 @@ body:
     attributes:
       label: ShorSight version
       description: "Output of `shorsight --version` (or the commit hash)."
-      placeholder: "0.1.0"
+      placeholder: "0.5.0"
     validations:
       required: true
   - type: input

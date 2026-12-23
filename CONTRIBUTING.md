@@ -21,7 +21,7 @@ pip install -e '.[dev]'      # core + all detectors + test/lint/build tools
 CI runs exactly these three. Run them locally before opening a pull request:
 
 ```bash
-ruff check scanner                     # lint
+ruff check .                           # lint
 python -m pytest scanner/tests -q      # tests (should stay green)
 python scripts/check_inline_js.py      # syntax-check the inline UI JavaScript
 ```

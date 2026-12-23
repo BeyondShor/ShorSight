@@ -176,7 +176,7 @@ shorsight --help
 `--help` lists the available commands:
 
 ```
-scan, netscan, validate, export, merge, diff, policy, compliance, risk, camm, govern, serve
+scan, netscan, validate, export, merge, policy, compliance, risk, diff, camm, enrich, govern, serve
 ```
 
 A quick end-to-end check — scan a folder, then validate what came out:
@@ -224,13 +224,13 @@ Check the internet connection. Behind a proxy, set the `HTTP_PROXY` / `HTTPS_PRO
 ShorSight requires Python 3.10 or newer. `python3 --version` tells you what you have.
 
 **A language is not being detected**
-The tree-sitter parsers come from the `[all]` / `[js]` / `[langs]` extras. If ShorSight was installed without them, reinstall with the extra:
+The scan summary names the reason: files without an installed parser are listed under `NOT read`, for example `Go (needs shorsight[all]) 12`. The tree-sitter parsers come from the `[all]` / `[js]` / `[langs]` extras. Reinstall with the extra:
 
 ```bash
 pipx install --force "shorsight[all]"
 ```
 
-This is the usual cause when the same scan finds fewer languages on one machine than on another. To check what is actually available, run a scan over a file of that language and see whether it appears in the summary.
+This is the usual cause when the same scan finds fewer languages on one machine than on another. Languages listed under `NOT read` without such a note (Zig or Haskell, for example) are not supported yet.
 
 **`port 8000 is already in use`**
 Another `shorsight serve` is still running. Stop it, or pick a different port:
