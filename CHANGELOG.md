@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Fixed
+- **AES in ECB mode is no longer reported as plain AES.** The scanner named the mode only for Java and
+  for `aes-128-ecb`; code such as `modes.ECB()` or `AES.MODE_ECB` in Python, `EVP_aes_256_ecb` in C,
+  `CipherMode.ECB` in C#, `mode.ECB` in crypto-js and `ecb::Encryptor` in Rust passed the BSI check as
+  allowed. Please rescan if your code uses AES in one of these languages. An unknown key size is
+  now reported as `AES-ECB`, no longer as `AES-128-ECB`.
+- **Go: `crypto/mlkem`, `crypto/mldsa` and `tls.Config`** are read (protocol versions, key-exchange
+  groups, cipher suites). Until now only the import of `crypto/tls` showed up.
+- **CBOMs of Go projects that import `crypto/tls` are schema-valid again.** The bare `TLS` of the import
+  was written as an algorithm with the primitive `protocol`, which CycloneDX does not know, and
+  appeared as a policy violation of its own. It is a protocol asset now.
+- **PHP: algorithm names in double quotes** (`hash("md5", $x)`) are found, not only in single quotes.
+
 ### Changed
 - **P-256 is rated classically `weak`** (`EC-P256`, `ECDSA-P256`, `ECDH-P256`) as a precaution, after
   Chrome and Edge announced that they will stop accepting CA keys on P-256 from 2027-03-15. No attack

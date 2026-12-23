@@ -21,6 +21,8 @@ from .owner import LibraryOwner
 
 LANG = "rust"
 
+_ECB_TYPE = re.compile(r"(?:ecb::(?:Encryptor|Decryptor)|(?:block_modes::)?Ecb)\s*(?:::)?<\s*([\w:]+)")
+
 
 def _walk(node):
     st = [node]
@@ -135,6 +137,14 @@ class RustDetector:
         for n in _walk(tree.root_node):
             if n.type in ("type_identifier", "scoped_type_identifier"):
                 emit(n.text.decode("utf-8", "replace"), n.start_point[0] + 1, "resolved")
+            elif n.type == "generic_type":
+                # `ecb::Encryptor<aes::Aes128>`, older block-modes: `Ecb<Aes128, Pkcs7>`
+                text = n.text.decode("utf-8", "replace")
+                m = _ECB_TYPE.match(text)
+                canon = params.aes_ecb(m.group(1)) if m else None
+                if canon:
+                    add(canon, n.start_point[0] + 1, text[:48], f"{canon} via {text[:32]}",
+                        level="literal")
             elif n.type == "call_expression":
                 self._handle_call(n, add, type_owner)
 

@@ -74,6 +74,13 @@ def _str(node) -> str:
     return t[1:-1] if len(t) >= 2 and t[0] in "\"'" else t
 
 
+def _is_literal(node) -> bool:
+    """'md5' or "md5"; a double-quoted string with a variable in it has no fixed value."""
+    return node.type == "string" or (
+        node.type == "encapsed_string"
+        and all(c.type in ('"', "string_content") for c in node.children))
+
+
 class PhpDetector:
     def __init__(self, kb: KnowledgeBase):
         self.kb = kb
@@ -153,7 +160,7 @@ class PhpDetector:
         # matches_in_name returns only crypto algorithms, so other strings are ignored.
         if findings:
             for node in _walk(tree.root_node):
-                if node.type != "string":
+                if not _is_literal(node):
                     continue
                 val = _str(node)
                 line = node.start_point[0] + 1
@@ -180,7 +187,7 @@ class PhpDetector:
             if inherent:
                 add(inherent, line, name, f"{inherent} via {name}()")
             if arg_class and args is not None:
-                for s in (n for n in _walk(args) if n.type == "string"):
+                for s in (n for n in _walk(args) if _is_literal(n)):
                     emit_matches(_str(s), s.start_point[0] + 1)
             return
         for prefix, canon in SODIUM:

@@ -20,6 +20,7 @@ evaluation axis for the thesis.
 from __future__ import annotations
 
 import ast
+import re
 import warnings
 
 from ..knowledge.base import KnowledgeBase
@@ -58,6 +59,13 @@ SSH_KEX = {
     "sntrup761x25519-sha512": ["sntrup761x25519-sha512"],
     "sntrup761x25519-sha512@openssh.com": ["sntrup761x25519-sha512"],
 }
+
+
+_PYCA = r"cryptography\.hazmat\.primitives\.ciphers(?:\.\w+)*?\."
+_PYCA_ECB = re.compile(_PYCA + r"ECB")
+_PYCA_CIPHER = re.compile(_PYCA + r"algorithms\.(\w+)")
+_PYCRYPTODOME_ECB = re.compile(r"Crypto(?:dome)?\.Cipher\.(\w+)\.MODE_ECB")
+_PYCRYPTODOME_NEW = re.compile(r"Crypto(?:dome)?\.Cipher\.(\w+)\.new")
 
 
 class PythonDetector:
@@ -236,8 +244,54 @@ class PythonDetector:
                             ))
                             break
 
+        self._ecb_findings(tree, imports, path, snippet, add)
         findings.extend(self._protocol_findings(tree, path, snippet))
         return findings
+
+    def _ecb_findings(self, tree, imports, path, snippet, add) -> None:
+        """AES in ECB mode, which the cipher class alone does not show:
+        ``Cipher(algorithms.AES(k), modes.ECB())`` and ``AES.new(k, AES.MODE_ECB)``."""
+        ciphers: dict[int, str] = {}            # id(mode reference) -> cipher it is used with
+        in_file: set[str] = set()               # pyca ciphers the file uses at all
+        modes: list[tuple[ast.AST, str]] = []
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Attribute, ast.Name)):
+                resolved = self._resolve(self._dotted(node) or "", imports)
+                if _PYCA_ECB.fullmatch(resolved):
+                    modes.append((node, resolved))
+                elif m := _PYCA_CIPHER.fullmatch(resolved):
+                    in_file.add(m.group(1))
+                elif m := _PYCRYPTODOME_ECB.fullmatch(resolved):
+                    modes.append((node, resolved))
+                    ciphers[id(node)] = m.group(1)
+            elif isinstance(node, ast.Call):
+                parts = [*node.args, *(kw.value for kw in node.keywords)]
+                resolved = self._resolve(self._dotted(node.func) or "", imports)
+                if (m := _PYCRYPTODOME_NEW.fullmatch(resolved)) and any(
+                        isinstance(mode, ast.Constant) and mode.value == 1 for mode in
+                        [*node.args[1:2], *(k.value for k in node.keywords if k.arg == "mode")]):
+                    modes.append((node, resolved))          # MODE_ECB is the number 1
+                    ciphers[id(node)] = m.group(1)
+                names = [(p, self._resolve(self._dotted(p) or "", imports)) for p in
+                         (p.func if isinstance(p, ast.Call) else p for p in parts)]
+                cipher = next((m.group(1) for _, r in names
+                               if (m := _PYCA_CIPHER.fullmatch(r))), None)
+                if cipher:
+                    ciphers.update((id(p), cipher) for p, r in names if _PYCA_ECB.fullmatch(r))
+        for node, resolved in modes:
+            # a mode built on a line of its own: every AES class the file uses may run in it
+            used = [ciphers[id(node)]] if id(node) in ciphers else sorted(in_file)
+            for canonical in dict.fromkeys(filter(None, map(params.aes_ecb, used))):
+                add(Finding(
+                    raw=resolved, asset_type=AssetType.ALGORITHM,
+                    algorithm=self.kb.by_canonical(canonical),
+                    library=self.kb.library_for_symbol(LANG, resolved)
+                             or self.kb.is_crypto_module(LANG, resolved.split(".", 1)[0]),
+                    location=Location(file=path, line=node.lineno, symbol=resolved,
+                                      snippet=snippet(node.lineno)),
+                    evidence=f"{canonical} via {resolved}", detector="python-ast",
+                    confidence=0.95 if id(node) in ciphers else 0.8,
+                    confidence_level="literal" if id(node) in ciphers else "resolved"))
 
     def _protocol_findings(self, tree: ast.AST, path: str, snippet) -> list[Finding]:
         """Recognize standardized SSH key-exchange identifier strings.

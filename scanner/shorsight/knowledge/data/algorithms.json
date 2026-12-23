@@ -155,16 +155,72 @@
       "rationale": "Cipher is strong, but unauthenticated CBC is prone to padding-oracle/IV issues (e.g. used internally by Fernet, paired with HMAC)."
     },
     {
+      "canonical": "AES-ECB",
+      "aliases": [
+        "aes-ecb",
+        "aes_ecb",
+        "aesecb",
+        "aes-mode-ecb"
+      ],
+      "name": "AES",
+      "primitive": "block-cipher",
+      "mode": "ecb",
+      "family": "symmetric-block",
+      "classical": "broken",
+      "quantum": "safe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "ECB leaks plaintext structure (identical blocks -> identical ciphertext); must not be used."
+    },
+    {
       "canonical": "AES-128-ECB", "oid": "2.16.840.1.101.3.4.1.1",
       "aliases": [
         "aes-128-ecb",
         "aes128ecb",
-        "aes_ecb",
-        "aesecb"
+        "aes_128_ecb"
       ],
       "name": "AES",
       "primitive": "block-cipher",
       "parameter_set": "128",
+      "mode": "ecb",
+      "family": "symmetric-block",
+      "classical": "broken",
+      "quantum": "safe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "ECB leaks plaintext structure (identical blocks -> identical ciphertext); must not be used."
+    },
+    {
+      "canonical": "AES-192-ECB", "oid": "2.16.840.1.101.3.4.1.21",
+      "aliases": [
+        "aes-192-ecb",
+        "aes192ecb",
+        "aes_192_ecb"
+      ],
+      "name": "AES",
+      "primitive": "block-cipher",
+      "parameter_set": "192",
+      "mode": "ecb",
+      "family": "symmetric-block",
+      "classical": "broken",
+      "quantum": "safe",
+      "cwe": [
+        "CWE-327"
+      ],
+      "rationale": "ECB leaks plaintext structure (identical blocks -> identical ciphertext); must not be used."
+    },
+    {
+      "canonical": "AES-256-ECB", "oid": "2.16.840.1.101.3.4.1.41",
+      "aliases": [
+        "aes-256-ecb",
+        "aes256ecb",
+        "aes_256_ecb"
+      ],
+      "name": "AES",
+      "primitive": "block-cipher",
+      "parameter_set": "256",
       "mode": "ecb",
       "family": "symmetric-block",
       "classical": "broken",

@@ -312,6 +312,13 @@ _RSA_TRANSPORT = re.compile(
     r"-(?:GCM-|CCM8?$|CBC-)?(?:SHA\d*|MD5)?)$")
 
 
+def aes_ecb(cipher: str) -> str | None:
+    """ECB entry for an AES class or type name (``AES``, ``aes::Aes256``); None if not AES."""
+    m = re.search(r"(?:aes|rijndael)_?(128|192|256)?(?![a-z])",
+                  cipher.rsplit("::", 1)[-1], re.IGNORECASE)
+    return None if m is None else f"AES-{m.group(1)}-ECB" if m.group(1) else "AES-ECB"
+
+
 def rsa_use(suite: str) -> list[str]:
     """What an RSA key does in a TLS cipher suite or SSH algorithm name; [] when not stated."""
     if _RSA_TRANSPORT.match(suite.upper()):

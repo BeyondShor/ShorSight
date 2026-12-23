@@ -61,7 +61,7 @@ def _protocol_props(name: str, cipher_suites) -> dict:
 # our internal primitive names already match CycloneDX algorithmProperties.primitive
 _VALID_PRIMITIVES = {
     "ae", "block-cipher", "stream-cipher", "hash", "mac", "signature",
-    "kem", "key-agree", "kdf", "pke", "drbg", "protocol", "unknown", "other",
+    "kem", "key-agree", "kdf", "pke", "drbg", "unknown", "other",
 }
 
 
@@ -420,7 +420,10 @@ def build_cbom(findings: list[Finding], target_name: str,
     for canonical, agg in sorted(algos.items()):
         algo = agg["algo"]
         primitive = algo.primitive if algo.primitive in _VALID_PRIMITIVES else "other"
-        asset_type = "protocol" if agg["asset_type"] == AssetType.PROTOCOL else "algorithm"
+        # the knowledge base decides too: a detector may report the bare "TLS" of an import as an
+        # algorithm, and "protocol" is no valid CycloneDX primitive
+        asset_type = ("protocol" if agg["asset_type"] == AssetType.PROTOCOL
+                      or algo.primitive == "protocol" else "algorithm")
 
         crypto_props: dict = {"assetType": asset_type}
         usage: dict[str, list] = {}           # source -> functions observed there

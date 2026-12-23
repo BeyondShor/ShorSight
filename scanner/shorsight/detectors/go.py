@@ -18,14 +18,23 @@ knowledge base) and emits a confidence level per finding.
 """
 from __future__ import annotations
 
+import re
+
 import tree_sitter_go as tsg
 from tree_sitter import Language, Parser
 
 from ..knowledge.base import KnowledgeBase
 from ..model import AssetType, Finding, Location
 from . import params
+from .configs import _suite_algos, _version
 
 LANG = "go"
+
+_PQC_PACKAGES = (
+    ("crypto/mlkem", re.compile(r"(768|1024)$"), "ML-KEM-{}"),
+    ("crypto/mldsa", re.compile(r"^MLDSA(44|65|87)$"), "ML-DSA-{}"),
+)
+_TLS_CURVES = {"CurveP256": "p256", "CurveP384": "p384", "CurveP521": "p521"}
 
 # crypto/elliptic + crypto/ecdh curve constructors -> a curve token in params._CURVES
 _ELLIPTIC_CURVE = {"P224": "secp224r1", "P256": "p256", "P384": "p384", "P521": "p521"}
@@ -62,7 +71,7 @@ class GoDetector:
             return lines[line - 1].strip() if 0 < line <= len(lines) else ""
 
         def add(algo, line, asset, raw, evidence, conf=0.9, level="resolved",
-                sink=False, library=None):
+                sink=False, library=None, functions=()):
             key = (raw, line, algo.canonical if algo else None, asset, sink)
             if key in seen:
                 return
@@ -71,7 +80,8 @@ class GoDetector:
                 raw=raw, asset_type=asset, algorithm=algo, library=library,
                 location=Location(file=path, line=line, snippet=snip(line)),
                 evidence=evidence, is_sink=sink, detector="go-treesitter",
-                confidence=conf, confidence_level=level))
+                confidence=conf, confidence_level=level,
+                metadata={"functions": list(functions)} if functions else {}))
 
         imports = self._import_table(tree)              # alias -> import path
         aliases = dict(imports)
@@ -174,6 +184,9 @@ class GoDetector:
                         "3DES via des.NewTripleDESCipher", level="resolved")
                 continue
 
+        self._pqc_findings(tree, aliases, add)
+        self._tls_config_findings(tree, aliases, add)
+
         # algorithm-name string literals (e.g. go-jose's JOSE 'alg'/'enc' constants
         # 'ECDH-ES'/'A128GCMKW', or jwx's 'X448'/'Ed448' alg registry), which the
         # import paths don't reveal. Gated on either a crypto import OR >=2 distinct
@@ -203,6 +216,82 @@ class GoDetector:
         return findings
 
     # ------------------------------------------------------------------ #
+    @staticmethod
+    def _members(node, aliases, ipath):
+        """``(name, line)`` of everything below `node` taken from the package `ipath`:
+        ``mlkem.GenerateKey768`` as well as the type ``*mlkem.DecapsulationKey768``."""
+        for n in _walk(node):
+            if n.type == "selector_expression":
+                pkg, name = n.child_by_field_name("operand"), n.child_by_field_name("field")
+            elif n.type == "qualified_type":
+                pkg, name = n.child_by_field_name("package"), n.child_by_field_name("name")
+            else:
+                continue
+            if pkg is not None and name is not None and aliases.get(pkg.text.decode()) == ipath:
+                yield name.text.decode(), n.start_point[0] + 1
+
+    def _pqc_findings(self, tree, aliases, add):
+        """crypto/mlkem and crypto/mldsa carry the parameter set in the name of the function
+        or type, the import path does not."""
+        for ipath, pattern, canonical in _PQC_PACKAGES:
+            for name, line in self._members(tree.root_node, aliases, ipath):
+                m = pattern.search(name)
+                algo = self.kb.by_canonical(canonical.format(m.group(1))) if m else None
+                if algo:
+                    symbol = f"{ipath.rsplit('/', 1)[-1]}.{name}"
+                    add(algo, line, AssetType.ALGORITHM, symbol,
+                        f"{algo.canonical} via {symbol}", level="literal",
+                        library=self.kb.crypto_module_for(LANG, ipath))
+
+    def _tls_config_findings(self, tree, aliases, add):
+        """What a ``tls.Config`` sets: protocol versions, key-exchange groups, cipher suites.
+
+        Read where a value is configured (a field, or a list of suites or groups), not where a
+        constant is only compared or listed in a name table."""
+        if "crypto/tls" not in aliases.values():
+            return
+        lib = self.kb.crypto_module_for(LANG, "crypto/tls")
+        for node in _walk(tree.root_node):
+            if node.type == "keyed_element" and len(node.named_children) == 2:
+                key, value = (c.text.decode("utf-8", "replace") if i == 0 else c
+                              for i, c in enumerate(node.named_children))
+            elif node.type == "assignment_statement":
+                left, value = node.child_by_field_name("left"), node.child_by_field_name("right")
+                key = left.text.decode("utf-8", "replace").rsplit(".", 1)[-1]
+            elif node.type == "composite_literal":
+                kind = node.child_by_field_name("type")
+                if kind is None or kind.type not in ("slice_type", "implicit_length_array_type"):
+                    continue
+                key, value = "list", node.child_by_field_name("body")
+            else:
+                continue
+            if key not in ("MinVersion", "MaxVersion", "CurvePreferences", "CipherSuites", "list"):
+                continue
+            for name, line in self._members(value, aliases, "crypto/tls"):
+                raw = f"tls.{name}"
+                if key.endswith("Version"):
+                    version = _version(name)
+                    algo = self.kb.by_canonical(version) if version else None
+                    if algo:
+                        add(algo, line, AssetType.PROTOCOL, raw,
+                            f"{algo.canonical} via tls.Config {key}", level="literal", library=lib)
+                elif name in _TLS_CURVES:
+                    self._emit_curve(_TLS_CURVES[name], line, add)
+                elif name.startswith("TLS_"):
+                    use = params.rsa_use(name)
+                    algos = [a for a in _suite_algos(name, self.kb) if a.family != "protocol"]
+                    if "encrypt" in use and not any(a.name == "RSA" for a in algos):
+                        algos.append(self.kb.by_canonical("RSA"))
+                    for algo in algos:
+                        for canon in params.neutralize_ec(algo):
+                            add(self.kb.by_canonical(canon) or algo, line, AssetType.ALGORITHM,
+                                raw, f"{canon} via cipher suite {name}", level="literal",
+                                library=lib, functions=use if algo.name == "RSA" else ())
+                elif "MLKEM" in name or name == "X25519":
+                    for algo in self.kb.matches_in_name(name):
+                        add(algo, line, AssetType.ALGORITHM, raw,
+                            f"{algo.canonical} via TLS group {name}", level="literal", library=lib)
+
     def _emit_curve(self, token: str, line: int, add, scheme=None):
         ec = params.build_ec(token, primitive="key-agree", name="EC")
         a = self.kb.by_canonical(ec.canonical) or ec

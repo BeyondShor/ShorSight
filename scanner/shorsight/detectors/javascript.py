@@ -389,7 +389,36 @@ class JavaScriptDetector:
         # once the file is known to do EC crypto (incl. an 'ec' asymmetricKeyType).
         self._curve_findings(tree, path, snippet, findings, add)
         self._tls_option_findings(tree, path, snippet, imports, add)
+        self._ecb_findings(tree, path, snippet, imports, findings, add)
         return findings
+
+    def _ecb_findings(self, tree, path, snippet, imports, findings, add):
+        """``CryptoJS.AES.encrypt(m, k, { mode: CryptoJS.mode.ECB })``: the options, not the
+        cipher call, say that AES runs in ECB mode."""
+        for node in _walk(tree.root_node):
+            if node.type != "member_expression":
+                continue
+            resolved = self._resolve(self._flatten(node) or "", imports)
+            if resolved not in ("crypto-js.mode.ECB", "crypto-js.default.mode.ECB"):
+                continue
+            cipher, parent = None, node.parent
+            while parent is not None and cipher is None:
+                if parent.type == "call_expression":
+                    fn = self._flatten(parent.child_by_field_name("function"))
+                    cipher = self._match_symbol(self._resolve(fn or "", imports))[1]
+                parent = parent.parent
+            level = "literal" if cipher else "resolved"
+            if cipher is None and any(f.algorithm and f.algorithm.name == "AES" for f in findings):
+                cipher = "AES"                  # the options are built apart from the call
+            if cipher != "AES":
+                continue
+            line = node.start_point[0] + 1
+            add(Finding(raw=resolved, asset_type=AssetType.ALGORITHM,
+                        algorithm=self.kb.by_canonical("AES-ECB"), library="crypto-js",
+                        location=Location(file=path, line=line, symbol=resolved,
+                                          snippet=snippet(line)),
+                        evidence=f"AES-ECB via {resolved}", detector="js-treesitter",
+                        confidence=0.9, confidence_level=level))
 
     def _tls_option_findings(self, tree, path, snippet, imports, add):
         """Read Node TLS option objects: the protocol floor/ceiling (``minVersion:

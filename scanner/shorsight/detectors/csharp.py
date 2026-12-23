@@ -160,8 +160,29 @@ class CSharpDetector:
             elif n.type == "object_creation_expression" or n.type == "invocation_expression":
                 self._rsa_size(n, add)
 
+        self._ecb_mode(tree, findings, add)
         self._dedup_sized(findings)
         return findings
+
+    @staticmethod
+    def _ecb_mode(tree, findings, add):
+        """``aes.Mode = CipherMode.ECB`` / ``aes.EncryptEcb(...)`` in a file that uses AES.
+
+        The type of the receiver is not resolved; with a second block cipher in the file the
+        finding is therefore only as good as a name."""
+        blocks = {f.algorithm.name for f in findings
+                  if f.algorithm and f.algorithm.primitive in ("block-cipher", "ae")}
+        if "AES" not in blocks:
+            return
+        level = "resolved" if blocks <= {"AES"} else "name-only"
+        for n in _walk(tree.root_node):
+            if n.type != "member_access_expression":
+                continue
+            text = n.text.decode("utf-8", "replace")
+            if (re.search(r"\bCipherMode\.ECB$", text) and not params.is_compared(n)
+                    or re.search(r"\.(?:Try)?(?:En|De)cryptEcb$", text)):
+                add("AES-ECB", n.start_point[0] + 1, text[-48:],
+                    f"AES-ECB via {text[-32:]}", level=level)
 
     def _rsa_size(self, node, add):
         """`new RSACryptoServiceProvider(2048)` / `RSA.Create(3072)` -> RSA-N."""
